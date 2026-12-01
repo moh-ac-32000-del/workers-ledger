@@ -79,6 +79,37 @@ test('deleting an unknown worker leaves the ledger intact',async()=>{
   const {removeWorker}=await import('../ledger.js');const s=fixture(),before=structuredClone(s);
   assert.throws(()=>removeWorker(s,'missing'),/worker/);assert.deepEqual(s,before);
 });
+
+test('deleting a weekly worker clears current and parked open records but preserves archived statements',async()=>{
+  const {createWeeklyLedger,closeWeek,removeWorker}=await import('../ledger.js');
+  const week=createWeeklyLedger('2026-10-30');
+  week.settings={weeklyRules:{days:6,hoursPerDay:10,overtimeMultiplier:1.5}};
+  week.workers=[{id:'weekly',name:'Weekly',salary:600},{id:'keep',name:'Keep',salary:700}];
+  week.month.salaries={weekly:600,keep:700};
+  addEntry(week,{id:'old-week',workerId:'weekly',type:'advance',value:100,date:'2026-10-30',note:''});
+  closeWeek(week,'2026-11-02T00:00:00Z');
+  addEntry(week,{id:'current-week',workerId:'weekly',type:'late',value:1,date:week.month.key,note:''});
+  week.debts.push({id:'weekly-debt',workerId:'weekly',type:'opening',value:250,date:week.month.key});
+  const parkedKey='2026-11-09';
+  week.openPeriods={[parkedKey]:{
+    key:parkedKey,kind:'weekly',rules:{...week.month.rules},
+    entries:[{id:'parked-entry',workerId:'weekly',type:'extra',value:50,date:parkedKey,note:''}],
+    salaries:{weekly:600,keep:700},workerIds:['weekly','keep'],paidTotals:{weekly:0,keep:0}
+  }};
+  const archived=structuredClone(week.archives),before=structuredClone(week);
+  const next=removeWorker(week,'weekly');
+  assert.deepEqual(next.workers.map(w=>w.id),['keep']);
+  assert.equal(next.month.entries.some(e=>e.workerId==='weekly'),false);
+  assert.equal(next.debts.some(e=>e.workerId==='weekly'),false);
+  assert.equal('weekly' in next.month.salaries,false);
+  assert.equal(next.openPeriods[parkedKey].entries.some(e=>e.workerId==='weekly'),false);
+  assert.equal('weekly' in next.openPeriods[parkedKey].salaries,false);
+  assert.deepEqual(next.openPeriods[parkedKey].workerIds,['keep']);
+  assert.equal('weekly' in next.openPeriods[parkedKey].paidTotals,false);
+  assert.deepEqual(next.archives,archived);
+  assert.deepEqual(week,before);
+});
+
 test('custom rules drive payroll and statement entries through the same rates',async()=>{
   const {payRates,setMonthlyRules}=await import('../ledger.js');const {entryAmount}=await import('../report.js');
   let s=fixture();s.workers[0].salary=1040;s.month.salaries.w=1040;

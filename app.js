@@ -10,6 +10,7 @@ let newerVersionAvailable=false;
 let payrollKind='monthly';
 let state,page='calc',selected=null,installPrompt,reportContext=null,restoreDialogAfterPrint=false;
 const openSettingsGroups=new Set();
+const deletingWorkers=new Set();
 const uuid=()=>crypto.randomUUID();
 const date=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -117,6 +118,26 @@ function worker(id){
   modal(w.name,`<div class="profile-month">${btn(esc(periodLabel())+' · '+t('selectPeriod'),'period-picker','pill period-picker')}${btn(t('printStatement'),'print','no-print')}</div><div class="profile-balances"><div class="balance-primary"><span>${t('payable')}</span><strong>${amount(s.payable)}</strong></div><div><span>${t('debts')}</span><strong>${amount(debt(activeLedger(),id))}</strong></div></div>${s.previousPaid?`<p class="notice">${t('previouslyPaid')}: ${amount(s.previousPaid)}. ${t('priorPaymentNote')}</p>`:''}${s.deficit?`<p class="pending-deficit">${t('pendingDeficit')}: ${amount(s.deficit)}</p>`:''}${reports.ruleSummary(periodRules(activeLedger().month))}${reports.attendanceCards(w,entries,s.salary,periodRules(activeLedger().month))}<section class="profile-section"><h3>${t('recordActivity')}</h3><div class="quick-actions">${['absence','late','overtime','extra','advance','convert','deduct','cash'].map(k=>btn(t(k),`entry:${k}`)).join('')}</div></section>${reports.salarySummary(s)}<section class="profile-section"><h3>${t('activity')}</h3>${reports.activityGroups(entries,s.salary,true,periodRules(activeLedger().month))}</section><details class="profile-section debt-details"><summary>${t('debtHistory')}</summary>${table(activeLedger().debts.filter(x=>x.workerId===id),'debt')}</details>`);
   dialog.className='worker-dialog';
 }
+
+async function requestDeleteWorker(id){
+  if(deletingWorkers.has(id))return;
+  const worker=activeLedger().workers.find(item=>item.id===id);
+  if(!worker)throw Error('worker');
+  if(!confirm(`${worker.name}\n\n${t('deleteWorkerNote')}`))return;
+  deletingWorkers.add(id);
+  try{
+    const next=structuredClone(state);
+    const updated=removeWorker(activeLedger(next),id);
+    await persist(replaceLedger(next,updated));
+    if(selected===id)selected=null;
+    reportContext=null;
+    if(dialog.open)dialog.close();
+    toast(t('workerDeleted'));
+  }finally{
+    deletingWorkers.delete(id);
+  }
+}
+
 function entry(type,editing=null){
   dialog.close();
   const isDuration=['late','overtime'].includes(type);
