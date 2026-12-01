@@ -69,7 +69,7 @@ test('removing a worker hides them but preserves all open and archived financial
   tx(s,'advance',100);const entryId=s.month.entries[0].id;closeMonth(s);tx(s,'advance',50);
   const archive=structuredClone(s.archives),next=removeWorker(s,'w','2026-11-02T10:00:00Z');
   assert.equal(next.workers.length,2);assert.equal(next.workers.find(w=>w.id==='w').active,false);
-  assert.equal(next.month.entries.some(e=>e.workerId==='w'),true);assert.equal(next.month.entries.find(e=>e.id===entryId).value,100);
+  assert.equal(next.month.entries.some(e=>e.workerId==='w'),true);assert.equal(next.archives[0].entries.find(e=>e.id===entryId).value,100);
   assert.equal(next.debts.filter(e=>e.workerId==='w').length,s.debts.filter(e=>e.workerId==='w').length);
   assert.equal(next.month.salaries.w,900);assert.equal(next.month.salaries.other,1200);
   assert.deepEqual(next.archives,archive);assert.equal(valid(next),true);assert.equal(periodWorkers(next).some(w=>w.id==='w'),false);
@@ -98,7 +98,7 @@ test('deleting a weekly worker hides them but preserves current and parked open 
   }};
   const archived=structuredClone(week.archives),before=structuredClone(week);
   const next=removeWorker(week,'weekly');
-  assert.deepEqual(next.workers.map(w=>w.id),['keep']);
+  assert.deepEqual(next.workers.filter(w=>w.active!==false).map(w=>w.id),['keep']);
   assert.equal(next.month.entries.some(e=>e.workerId==='weekly'),true);
   assert.equal(next.debts.some(e=>e.workerId==='weekly'),true);
   assert.equal(next.month.salaries.weekly,600);
