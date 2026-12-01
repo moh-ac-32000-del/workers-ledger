@@ -4,7 +4,7 @@ import {createReports,monthlyOperations,sortMonthlyOperations} from './report.js
 import {totals,debt,addEntry,closeMonth,cleanup,round,removeEntry,updateEntry,parseWorkDuration,removeWorker,setWorkerSalary,periodRules,DEFAULT_MONTHLY_RULES,setMonthlyRules,workDurationParts,DEFAULT_WEEKLY_RULES,setWeeklyRules,createWeeklyLedger,closeWeek,dateInPeriod,addCalendarDays,calendarMonthBounds,selectPeriod,periodWorkers,weekStart,validIsoDate} from './ledger.js';
 import {openStore,read,write,valid} from './storage.js';
 import {translate} from './i18n.js';
-const APP_VERSION='20';
+const APP_VERSION='21';
 const app=document.querySelector('#app'),dialog=document.querySelector('#dialog');
 let newerVersionAvailable=false;
 let payrollKind='monthly';
