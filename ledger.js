@@ -105,7 +105,7 @@ export function removeWorker(state,id,removedAt=new Date().toISOString()){
   archived.active=false;archived.removedAt=removedAt;
   // Financial history and all open-period references remain untouched.
   return next;
-}}
+}
 
 export function nextPeriodKey(kind,key){
   if(kind==='weekly')return addCalendarDays(key,7);
