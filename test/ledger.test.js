@@ -83,6 +83,7 @@ test('deleting an unknown worker leaves the ledger intact',async()=>{
 test('deleting a weekly worker clears current and parked open records but preserves archived statements',async()=>{
   const {createWeeklyLedger,closeWeek,removeWorker}=await import('../ledger.js');
   const week=createWeeklyLedger('2026-10-30');
+  week.settings={weeklyRules:{days:6,hoursPerDay:10,overtimeMultiplier:1.5}};
   week.workers=[{id:'weekly',name:'Weekly',salary:600},{id:'keep',name:'Keep',salary:700}];
   week.month.salaries={weekly:600,keep:700};
   addEntry(week,{id:'old-week',workerId:'weekly',type:'advance',value:100,date:'2026-10-30',note:''});
