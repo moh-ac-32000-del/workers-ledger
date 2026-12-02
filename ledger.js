@@ -23,7 +23,8 @@ export function setMonthlyRules(state,rules,applyCurrent=false){
   return next;
 }
 export const round=n=>Math.round((n+Number.EPSILON)*100)/100;
-export function periodWorkers(state){return state.month.workerIds?state.workers.filter(w=>state.month.workerIds.includes(w.id)):state.workers;}
+export function periodWorkers(state){return state.workers.filter(w=>w.active!==false);}
+function periodSnapshotWorkers(state){const ids=new Set([...(state.month.workerIds??[]),...state.month.entries.map(entry=>entry.workerId),...Object.keys(state.month.salaries??{}),...Object.keys(state.month.paidTotals??{}),...state.workers.filter(w=>w.active!==false).map(w=>w.id)]);return state.workers.filter(worker=>ids.has(worker.id));}
 export function totals(worker,month){const tx=month.entries.filter(x=>x.workerId===worker.id);const sum=k=>tx.filter(x=>x.type===k).reduce((a,x)=>a+x.value,0);const salary=month.salaries[worker.id]??worker.salary;const rates=payRates(salary,periodRules(month));const absence=round(sum('absence')*rates.daily),late=round(sum('late')*rates.hourly),overtime=round(sum('overtime')*rates.overtime),extra=round(sum('extra'));const advances=round(sum('advance')-sum('convert'));const deduction=round(sum('deduct'));const net=round(salary+overtime+extra-absence-late-advances-deduction);const unpaid=round(net-(month.paidTotals?.[worker.id]??0));return {salary,absence,late,overtime,extra,advances,deduction,net,payable:Math.max(0,unpaid),deficit:Math.max(0,-unpaid),...(month.paidTotals?{previousPaid:month.paidTotals[worker.id]??0}:{})};}
 export function debt(state,id){return round(state.debts.filter(x=>x.workerId===id).reduce((a,x)=>a+(x.type==='opening'||x.type==='convert'||x.type==='deficit'?x.value:-x.value),0));}
 export function setWorkerSalary(state,id,salary,effective='next'){
@@ -35,7 +36,7 @@ export function setWorkerSalary(state,id,salary,effective='next'){
   if(next.openPeriods?.[futureKey])next.openPeriods[futureKey].salaries[id]=salary;
   return next;
 }
-export function addEntry(state,entry){const worker=state.workers.find(x=>x.id===entry.workerId);if(!worker)throw Error('worker');if(!Number.isFinite(entry.value)||entry.value<=0)throw Error('positive');if(entry.type==='absence'&&state.month.kind!=='weekly'&&!Number.isInteger(entry.value))throw Error('integer');if(!['absence','late','overtime','extra','advance','convert','deduct','cash'].includes(entry.type))throw Error('type');if((entry.type==='deduct'||entry.type==='cash')&&entry.value>debt(state,worker.id))throw Error('debt');if(entry.type==='deduct'&&entry.value>totals(worker,state.month).payable)throw Error('funds');if(entry.type==='convert'){const source=state.month.entries.find(x=>x.id===entry.sourceId&&x.type==='advance'&&x.workerId===entry.workerId);const converted=state.month.entries.filter(x=>x.sourceId===entry.sourceId&&x.type==='convert').reduce((a,x)=>a+x.value,0);if(!source||entry.value>round(source.value-converted))throw Error('advance');}if(entry.type!=='cash')state.month.entries.push(entry);if(['cash','deduct','convert'].includes(entry.type))state.debts.push({...entry,month:state.month.key});return state;}
+export function addEntry(state,entry){const worker=state.workers.find(x=>x.id===entry.workerId&&x.active!==false);if(!worker)throw Error('worker');if(!validIsoDate(entry.date))throw Error('date');if(!Number.isFinite(entry.value)||entry.value<=0)throw Error('positive');if(entry.type==='absence'&&state.month.kind!=='weekly'&&!Number.isInteger(entry.value))throw Error('integer');if(!['absence','late','overtime','extra','advance','convert','deduct','cash'].includes(entry.type))throw Error('type');if((entry.type==='deduct'||entry.type==='cash')&&entry.value>debt(state,worker.id))throw Error('debt');if(entry.type==='deduct'&&entry.value>totals(worker,state.month).payable)throw Error('funds');if(entry.type==='convert'){const source=state.month.entries.find(x=>x.id===entry.sourceId&&x.type==='advance'&&x.workerId===entry.workerId);const converted=state.month.entries.filter(x=>x.sourceId===entry.sourceId&&x.type==='convert').reduce((a,x)=>a+x.value,0);if(!source||entry.value>round(source.value-converted))throw Error('advance');}if(entry.type!=='cash')state.month.entries.push(entry);if(['cash','deduct','convert'].includes(entry.type))state.debts.push({...entry,month:state.month.key});return state;}
 export function addCalendarDays(iso,days){const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
 export function weekStart(iso){const d=new Date(iso+'T00:00:00Z');return addCalendarDays(iso,-((d.getUTCDay()+6)%7));}
 export function createWeeklyLedger(iso,rules=DEFAULT_WEEKLY_RULES){return {workers:[],month:{kind:'weekly',key:weekStart(iso),rules:{...rules},entries:[],salaries:{}},debts:[],archives:[]};}
@@ -61,7 +62,7 @@ export function setWeeklyRules(state,rules,applyCurrent=false){
 function closePeriod(state,kind,now){
   const snapshot=structuredClone(state.month);snapshot.kind=kind;snapshot.id=crypto.randomUUID();snapshot.rules=periodRules(state.month);snapshot.closedAt=now;
   snapshot.debtEntries=structuredClone(state.debts.filter(x=>x.month===snapshot.key));
-  snapshot.workers=periodWorkers(state).map(w=>({...w,...totals(w,state.month),debtBefore:debt(state,w.id),paidTotal:round((state.month.paidTotals?.[w.id]??0)+totals(w,state.month).payable)}));
+  snapshot.workers=periodSnapshotWorkers(state).map(w=>({...w,...totals(w,state.month),debtBefore:debt(state,w.id),paidTotal:round((state.month.paidTotals?.[w.id]??0)+totals(w,state.month).payable)}));
   for(const w of snapshot.workers)if(w.deficit)state.debts.push({id:crypto.randomUUID(),workerId:w.id,type:'deficit',value:w.deficit,date:now.slice(0,10),month:snapshot.key,archiveId:snapshot.id,note:''});
   for(const w of snapshot.workers)w.debtAfter=debt(state,w.id);
   state.archives.unshift(snapshot);
@@ -74,7 +75,7 @@ function closePeriod(state,kind,now){
 }
 export function closeMonth(state,now=new Date().toISOString()){return closePeriod(state,'monthly',now);}
 export function closeWeek(state,now=new Date().toISOString()){return closePeriod(state,'weekly',now);}
-export function cleanup(state,now=Date.now()){if(state.settings.autoDelete&&state.settings.retention>0){state.archives=state.archives.filter(x=>now-Date.parse(x.closedAt)<state.settings.retention*86400000);if(state.weekly)state.weekly.archives=state.weekly.archives.filter(x=>now-Date.parse(x.closedAt)<state.settings.retention*86400000);}return state;}
+export function cleanup(state){return state;}
 
 export function removeEntry(state,id){const entry=state.month.entries.find(x=>x.id===id)??state.debts.find(x=>x.id===id&&x.type==='cash'&&x.month===state.month.key);if(!entry)throw Error('entry');if(state.month.entries.some(x=>x.sourceId===id))throw Error('linked');const next=structuredClone(state);next.month.entries=next.month.entries.filter(x=>x.id!==id);next.debts=next.debts.filter(x=>x.id!==id);if(debt(next,entry.workerId)<0)throw Error('linked');const w=next.workers.find(x=>x.id===entry.workerId),s=totals(w,next.month);if(s.deduction>Math.max(0,round(s.net+s.deduction)))throw Error('funds');return next;}
 
@@ -97,17 +98,12 @@ export function workDurationParts(hours) {
   return {hours:Math.floor(minutes/60),minutes:minutes%60};
 }
 
-export function removeWorker(state,id){
-  if(!state.workers.some(w=>w.id===id))throw Error('worker');
-  const next=structuredClone(state);
-  next.workers=next.workers.filter(w=>w.id!==id);
-  next.month.entries=next.month.entries.filter(e=>e.workerId!==id);
-  delete next.month.salaries[id];
-  next.debts=next.debts.filter(e=>e.workerId!==id);
-  if(next.month.workerIds)next.month.workerIds=next.month.workerIds.filter(value=>value!==id);
-  if(next.month.paidTotals)delete next.month.paidTotals[id];
-  for(const period of Object.values(next.openPeriods??{})){period.entries=period.entries.filter(e=>e.workerId!==id);delete period.salaries[id];if(period.workerIds)period.workerIds=period.workerIds.filter(value=>value!==id);if(period.paidTotals)delete period.paidTotals[id];}
-  // Closed months are independent snapshots and must remain unchanged.
+export function removeWorker(state,id,removedAt=new Date().toISOString()){
+  const worker=state.workers.find(item=>item.id===id);
+  if(!worker||worker.active===false)throw Error('worker');
+  const next=structuredClone(state),archived=next.workers.find(item=>item.id===id);
+  archived.active=false;archived.removedAt=removedAt;
+  // Financial history and all open-period references remain untouched.
   return next;
 }
 
@@ -116,7 +112,8 @@ export function nextPeriodKey(kind,key){
   const [y,m]=key.split('-').map(Number);return `${m===12?y+1:y}-${String(m===12?1:m+1).padStart(2,'0')}`;
 }
 export function newPeriod(state,key,kind){
-  return {kind,key,rules:{...(kind==='weekly'?(state.settings.weeklyRules??DEFAULT_WEEKLY_RULES):(state.settings.monthlyRules??DEFAULT_MONTHLY_RULES))},entries:[],workerIds:state.workers.map(w=>w.id),salaries:Object.fromEntries(state.workers.map(w=>[w.id,w.salary]))};
+  const workers=state.workers.filter(worker=>worker.active!==false);
+  return {kind,key,rules:{...(kind==='weekly'?(state.settings.weeklyRules??DEFAULT_WEEKLY_RULES):(state.settings.monthlyRules??DEFAULT_MONTHLY_RULES))},entries:[],workerIds:workers.map(w=>w.id),salaries:Object.fromEntries(workers.map(w=>[w.id,w.salary]))};
 }
 export function selectPeriod(state,key,{reopen=false,undoPaid=false}={}){
   const kind=state.month.kind==='weekly'?'weekly':'monthly';
@@ -146,7 +143,7 @@ export function updateEntry(state,id,changes){
  const original=state.month.entries.find(e=>e.id===id)??state.debts.find(e=>e.id===id&&e.type==='cash'&&e.month===state.month.key);
  if(!original)throw Error('entry');
  const entry={...original,value:changes.value,date:changes.date,note:String(changes.note??'')};
- if(!validIsoDate(entry.date)||!dateInPeriod(state.month,entry.date))throw Error('date-period');
+ if(!validIsoDate(entry.date))throw Error('date');
  const next=structuredClone(state),index=next.month.entries.findIndex(e=>e.id===id),debtIndex=next.debts.findIndex(e=>e.id===id);
  next.month.entries=next.month.entries.filter(e=>e.id!==id);next.debts=next.debts.filter(e=>e.id!==id);
  const converted=next.month.entries.filter(e=>e.type==='convert'&&e.sourceId===id).reduce((sum,e)=>sum+e.value,0);

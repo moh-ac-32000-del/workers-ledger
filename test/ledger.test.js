@@ -10,7 +10,7 @@ test('manual deduction and cash repayment are separate',()=>{const s=fixture();t
 test('partial conversion releases salary and creates debt once',()=>{const s=fixture();tx(s,'advance',1000);const sourceId=s.month.entries[0].id;tx(s,'convert',300,{sourceId});assert.equal(totals(s.workers[0],s.month).payable,200);assert.equal(debt(s,'w'),800);assert.throws(()=>tx(s,'convert',701,{sourceId}));assert.throws(()=>tx(s,'convert',1,{sourceId:'missing'}));});
 test('closing pays positive balances, carries deficit and freezes salary',()=>{const s=fixture();tx(s,'advance',1100);s.workers[0].salary=1200;assert.equal(totals(s.workers[0],s.month).salary,900);closeMonth(s,'2026-11-01T00:00:00Z');assert.equal(s.archives[0].workers[0].deficit,200);assert.equal(debt(s,'w'),700);assert.equal(s.month.key,'2026-11');assert.equal(totals(s.workers[0],s.month).salary,1200);assert.equal(s.month.entries.length,0);assert.equal(s.archives[0].workers[0].salary,900);});
 test('debt cannot be repaid using nonexistent pay',()=>{const s=fixture();tx(s,'advance',1000);assert.throws(()=>tx(s,'deduct',1));assert.equal(debt(s,'w'),500);});
-test('archive deletion never deletes debt and manual mode keeps expired months',()=>{const s=fixture();tx(s,'advance',1000);closeMonth(s,'2026-10-31T00:00:00Z');s.settings.retention=1;cleanup(s,Date.parse('2027-01-01'));assert.equal(s.archives.length,1);s.settings.autoDelete=true;cleanup(s,Date.parse('2027-01-01'));assert.equal(s.archives.length,0);assert.equal(debt(s,'w'),600);});
+test('financial archives are never removed by retention cleanup',()=>{const s=fixture();tx(s,'advance',1000);closeMonth(s,'2026-10-31T00:00:00Z');s.settings.retention=1;s.settings.autoDelete=true;cleanup(s,Date.parse('2027-01-01'));assert.equal(s.archives.length,1);assert.equal(debt(s,'w'),600);});
 test('December rolls over to January',()=>{const s=fixture();s.month.key='2026-12';closeMonth(s);assert.equal(s.month.key,'2027-01');});
 test('backup validates numeric values and schema',()=>{const s=fixture();assert.equal(valid(s),true);s.workers[0].salary=-1;assert.equal(valid(s),false);assert.equal(Boolean(valid({})),false);});
 test('removing current entries corrects debt and rejects linked conversion',async()=>{const {removeEntry}=await import('../ledger.js');const s=fixture();tx(s,'advance',200);const id=s.month.entries[0].id;tx(s,'convert',100,{sourceId:id});assert.throws(()=>removeEntry(s,id));const convertedId=s.month.entries[1].id;const next=removeEntry(s,convertedId);assert.equal(debt(next,'w'),500);assert.equal(totals(next.workers[0],next.month).payable,700);assert.equal(s.month.entries.length,2);});
@@ -63,24 +63,24 @@ test('reports show minute quantities for each entry and hour/minute group totals
   const reports=createReports({t:k=>translate(k,'en'),num:String,esc:String,amount:String,btn:()=>''});const s=fixture();tx(s,'overtime',parseWorkDuration('0.45'));tx(s,'overtime',parseWorkDuration('0.30'));
   const html=reports.activityGroups(s.month.entries,900);assert.match(html,/1 hours 15 minutes/);assert.match(html,/45 minutes/);assert.match(html,/30 minutes/);assert.doesNotMatch(html,/0\.75 hours/);
 });
-test('deleting a worker removes current entries and debt but preserves archived statements',async()=>{
-  const {removeWorker}=await import('../ledger.js');const s=fixture();
+test('removing a worker hides them but preserves all open and archived financial history',async()=>{
+  const {removeWorker,periodWorkers}=await import('../ledger.js');const s=fixture();
   s.workers.push({id:'other',name:'Other',salary:1200});s.month.salaries.other=1200;
-  tx(s,'advance',100);closeMonth(s);tx(s,'advance',50);
-  const archive=structuredClone(s.archives),next=removeWorker(s,'w');
-  assert.equal(next.workers.length,1);assert.equal(next.workers[0].id,'other');
-  assert.equal(next.month.entries.filter(e=>e.workerId==='w').length,0);
-  assert.equal(next.debts.filter(e=>e.workerId==='w').length,0);
-  assert.equal('w' in next.month.salaries,false);assert.equal(next.month.salaries.other,1200);
-  assert.deepEqual(next.archives,archive);assert.equal(valid(next),true);
-  assert.equal(s.workers.length,2);assert.equal(debt(s,'w'),500);
+  tx(s,'advance',100);const entryId=s.month.entries[0].id;closeMonth(s);tx(s,'advance',50);
+  const archive=structuredClone(s.archives),next=removeWorker(s,'w','2026-11-02T10:00:00Z');
+  assert.equal(next.workers.length,2);assert.equal(next.workers.find(w=>w.id==='w').active,false);
+  assert.equal(next.month.entries.some(e=>e.workerId==='w'),true);assert.equal(next.archives[0].entries.find(e=>e.id===entryId).value,100);
+  assert.equal(next.debts.filter(e=>e.workerId==='w').length,s.debts.filter(e=>e.workerId==='w').length);
+  assert.equal(next.month.salaries.w,900);assert.equal(next.month.salaries.other,1200);
+  assert.deepEqual(next.archives,archive);assert.equal(valid(next),true);assert.equal(periodWorkers(next).some(w=>w.id==='w'),false);
+  assert.equal(s.workers.find(w=>w.id==='w').active,undefined);assert.equal(debt(next,'w'),debt(s,'w'));
 });
 test('deleting an unknown worker leaves the ledger intact',async()=>{
   const {removeWorker}=await import('../ledger.js');const s=fixture(),before=structuredClone(s);
   assert.throws(()=>removeWorker(s,'missing'),/worker/);assert.deepEqual(s,before);
 });
 
-test('deleting a weekly worker clears current and parked open records but preserves archived statements',async()=>{
+test('deleting a weekly worker hides them but preserves current and parked open records',async()=>{
   const {createWeeklyLedger,closeWeek,removeWorker}=await import('../ledger.js');
   const week=createWeeklyLedger('2026-10-30');
   week.settings={weeklyRules:{days:6,hoursPerDay:10,overtimeMultiplier:1.5}};
@@ -98,15 +98,16 @@ test('deleting a weekly worker clears current and parked open records but preser
   }};
   const archived=structuredClone(week.archives),before=structuredClone(week);
   const next=removeWorker(week,'weekly');
-  assert.deepEqual(next.workers.map(w=>w.id),['keep']);
-  assert.equal(next.month.entries.some(e=>e.workerId==='weekly'),false);
-  assert.equal(next.debts.some(e=>e.workerId==='weekly'),false);
-  assert.equal('weekly' in next.month.salaries,false);
-  assert.equal(next.openPeriods[parkedKey].entries.some(e=>e.workerId==='weekly'),false);
-  assert.equal('weekly' in next.openPeriods[parkedKey].salaries,false);
-  assert.deepEqual(next.openPeriods[parkedKey].workerIds,['keep']);
-  assert.equal('weekly' in next.openPeriods[parkedKey].paidTotals,false);
+  assert.deepEqual(next.workers.filter(w=>w.active!==false).map(w=>w.id),['keep']);
+  assert.equal(next.month.entries.some(e=>e.workerId==='weekly'),true);
+  assert.equal(next.debts.some(e=>e.workerId==='weekly'),true);
+  assert.equal(next.month.salaries.weekly,600);
+  assert.equal(next.openPeriods[parkedKey].entries.some(e=>e.workerId==='weekly'),true);
+  assert.equal(next.openPeriods[parkedKey].salaries.weekly,600);
+  assert.deepEqual(next.openPeriods[parkedKey].workerIds,['weekly','keep']);
+  assert.equal(next.openPeriods[parkedKey].paidTotals.weekly,0);
   assert.deepEqual(next.archives,archived);
+  assert.equal(next.workers.find(w=>w.id==='weekly').active,false);
   assert.deepEqual(week,before);
 });
 
@@ -156,7 +157,7 @@ test('weekly dates use a calendar week independently of fractional workday divis
 });
 test('weekly backup data and retention remain separate from monthly records and debts',async()=>{
   const {createWeeklyLedger,closeWeek}=await import('../ledger.js');const root=fixture();root.weekly=createWeeklyLedger('2026-10-30');root.weekly.workers=[{id:'weekly',name:'Week',salary:600}];root.weekly.month.salaries.weekly=600;
-  const week={...root.weekly,settings:root.settings};closeWeek(week,'2026-11-01T00:00:00Z');root.weekly={workers:week.workers,month:week.month,debts:week.debts,archives:week.archives};assert.equal(valid(root),true);root.settings.retention=1;root.settings.autoDelete=true;cleanup(root,Date.parse('2027-01-01'));assert.equal(root.weekly.archives.length,0);assert.equal(debt(root,'w'),500);
+  const week={...root.weekly,settings:root.settings};closeWeek(week,'2026-11-01T00:00:00Z');root.weekly={workers:week.workers,month:week.month,debts:week.debts,archives:week.archives};assert.equal(valid(root),true);root.settings.retention=1;root.settings.autoDelete=true;cleanup(root,Date.parse('2027-01-01'));assert.equal(root.weekly.archives.length,1);assert.equal(debt(root,'w'),500);
   root.weekly.month.rules.days=0;assert.equal(valid(root),false);
 });
 test('calendar months have their real lengths independently of the 30-day payroll divisor',async()=>{
@@ -239,7 +240,7 @@ test('restore preserves receiving device preferences and imports payroll rules a
  const {prepareRestore}=await import('../transfer.js');const source=fixture(),local=fixture();source.settings={...source.settings,lang:'tr',theme:'dark',retention:35,autoDelete:true,weeklyRules:{days:5.5,hoursPerDay:8,overtimeMultiplier:2}};local.settings={...local.settings,lang:'en',theme:'light',retention:365,autoDelete:false};local.revision=7;const before=structuredClone(source),restored=prepareRestore(source,local);assert.deepEqual(restored.settings,{...source.settings,lang:'en',theme:'light',retention:365,autoDelete:false});assert.deepEqual(restored.month,source.month);assert.deepEqual(restored.debts,source.debts);assert.equal(restored.revision,7);assert.deepEqual(source,before);
 });
 test('editing time preserves identity and updates calculation without mutating original',async()=>{
- const {updateEntry}=await import('../ledger.js');const s=fixture();tx(s,'late',2);const id=s.month.entries[0].id;const next=updateEntry(s,id,{value:2+20/60,date:'2026-10-27',note:'corrected'});assert.equal(next.month.entries.length,1);assert.equal(next.month.entries[0].id,id);assert.equal(next.month.entries[0].note,'corrected');assert.equal(totals(next.workers[0],next.month).late,7);assert.equal(s.month.entries[0].value,2);assert.throws(()=>updateEntry(s,id,{value:1,date:'2026-11-01'}),/date-period/);
+ const {updateEntry}=await import('../ledger.js');const s=fixture();tx(s,'late',2);const id=s.month.entries[0].id;const next=updateEntry(s,id,{value:2+20/60,date:'2026-10-27',note:'corrected'});assert.equal(next.month.entries.length,1);assert.equal(next.month.entries[0].id,id);assert.equal(next.month.entries[0].note,'corrected');assert.equal(totals(next.workers[0],next.month).late,7);assert.equal(s.month.entries[0].value,2);const crossPeriod=updateEntry(s,id,{value:1,date:'2026-11-01'});assert.equal(crossPeriod.month.key,'2026-10');assert.equal(crossPeriod.month.entries[0].date,'2026-11-01');
 });
 test('editing linked advances and conversions preserves debt constraints and mirrored records',async()=>{
  const {updateEntry}=await import('../ledger.js');const s=fixture();tx(s,'advance',200);const id=s.month.entries[0].id;tx(s,'convert',100,{sourceId:id});const conversion=s.month.entries[1].id;assert.throws(()=>updateEntry(s,id,{value:50,date:'2026-10-03'}));const next=updateEntry(s,id,{value:250,date:'2026-10-03'});assert.equal(totals(next.workers[0],next.month).advances,150);const changed=updateEntry(next,conversion,{value:150,date:'2026-10-04',note:'edit'});assert.equal(debt(changed,'w'),650);assert.equal(changed.debts.find(e=>e.id===conversion).note,'edit');assert.equal(changed.month.entries[1].value,150);tx(changed,'cash',650);assert.throws(()=>updateEntry(changed,conversion,{value:50,date:'2026-10-04'}));
@@ -329,5 +330,115 @@ test('settings accept valid operation log order and remain backward compatible',
   state.settings.operationLogOrder='newestFirst';
   assert.equal(valid(state),true);
   state.settings.operationLogOrder='random';
+  assert.equal(valid(state),false);
+});
+
+
+test('accounting period remains independent from the operation date',async()=>{
+ const {addEntry,updateEntry}=await import('../ledger.js');const s=fixture();
+ addEntry(s,{id:'late-entry',workerId:'w',type:'late',value:1,date:'2026-11-02',accountingPeriod:'2026-10',recordedAt:'2026-11-02T12:00:00.000Z',note:''});
+ assert.equal(s.month.key,'2026-10');assert.equal(s.month.entries[0].date,'2026-11-02');assert.equal(s.month.entries[0].accountingPeriod,'2026-10');
+ const next=updateEntry(s,'late-entry',{value:2,date:'2026-12-01',note:'edited'});assert.equal(next.month.key,'2026-10');assert.equal(next.month.entries[0].date,'2026-12-01');
+});
+
+test('a closed period snapshot retains a worker hidden before closing',async()=>{
+ const {removeWorker}=await import('../ledger.js');const s=fixture();tx(s,'advance',100);removeWorker(s,'w','2026-10-15T00:00:00Z');closeMonth(s,'2026-11-01T00:00:00Z');
+ assert.equal(s.archives[0].workers.length,1);assert.equal(s.archives[0].workers[0].id,'w');assert.equal(s.archives[0].entries.length,1);assert.equal(s.archives[0].workers[0].advances,100);
+});
+
+test('IndexedDB daily backups are idempotent and pre-restore snapshots preserve the current state',async()=>{
+  const {openStore,write,read,ensureDailyBackup,createSafetyBackup,listBackups,readBackup}=await import('../storage.js');
+  const records=new Map();
+  let database=null;
+  const makeDatabase=()=>{
+    const names=new Set();
+    const db={
+      objectStoreNames:{contains:name=>names.has(name)},
+      createObjectStore:name=>{names.add(name);return {};},
+      transaction:()=>{
+        let pending=0,completionQueued=false,aborted=false;
+        const tx={error:null,oncomplete:null,onerror:null,onabort:null,abort(){aborted=true;queueMicrotask(()=>tx.onabort?.());}};
+        const schedule=callback=>{
+          pending++;
+          queueMicrotask(()=>{
+            callback();pending--;
+            if(pending===0&&!completionQueued){
+              completionQueued=true;
+              queueMicrotask(()=>{completionQueued=false;if(pending===0&&!aborted)tx.oncomplete?.();});
+            }
+          });
+        };
+        const request=callback=>{const req={};schedule(()=>{req.result=callback();req.onsuccess?.();});return req;};
+        const store={
+          get:key=>request(()=>records.get(key)),
+          getAll:()=>request(()=>[...records.values()]),
+          put:(value,key)=>request(()=>{records.set(key,structuredClone(value));return key;})
+        };
+        tx.objectStore=()=>store;
+        return tx;
+      }
+    };
+    return db;
+  };
+  globalThis.indexedDB={
+    open:()=>{
+      const request={};
+      queueMicrotask(()=>{
+        if(!database){database=makeDatabase();request.result=database;request.onupgradeneeded?.();}
+        else request.result=database;
+        request.onsuccess?.();
+      });
+      return request;
+    }
+  };
+  await openStore();
+  const state=fixture();
+  await write(state);
+  const firstDay=new Date('2026-12-02T09:00:00+03:00');
+  const sameDay=new Date('2026-12-02T19:00:00+03:00');
+  await ensureDailyBackup(firstDay);
+  await ensureDailyBackup(sameDay);
+  let backups=await listBackups();
+  assert.equal(backups.filter(item=>item.reason==='daily').length,1);
+  const daily=await readBackup(backups.find(item=>item.reason==='daily').id);
+  assert.deepEqual(daily.state,await read());
+  const updated=await read();updated.workers[0].name='Updated worker';await write(updated);await ensureDailyBackup(sameDay);
+  const refreshed=await readBackup(backups.find(item=>item.reason==='daily').id);
+  assert.deepEqual(refreshed.state,await read());
+  const before=await read();
+  const id=await createSafetyBackup('pre-restore',new Date('2026-12-02T20:00:00+03:00'));
+  const safety=await readBackup(id);
+  assert.deepEqual(safety.state,before);
+  backups=await listBackups();
+  assert.equal(backups.length,2);
+});
+
+test('calendar backup reminder creates a recurring Istanbul-time ICS event with an alarm',async()=>{
+  const {createBackupReminderIcs,nextReminderStart}=await import('../calendar-reminder.js');
+  const beforeTime=new Date('2026-12-02T15:00:00.000Z'); // 18:00 in Istanbul
+  assert.equal(nextReminderStart('21:00',beforeTime),'20261202T210000');
+  const afterTime=new Date('2026-12-02T19:00:00.000Z'); // 22:00 in Istanbul
+  assert.equal(nextReminderStart('21:00',afterTime),'20261203T210000');
+  const ics=createBackupReminderIcs({intervalDays:3,time:'21:00',title:'تصدير النسخة، الآن',description:'احفظ نسخة خارج الجهاز',now:beforeTime,uid:'test@workers-ledger'});
+  assert.match(ics,/DTSTART;TZID=Europe\/Istanbul:20261202T210000/);
+  assert.match(ics,/RRULE:FREQ=DAILY;INTERVAL=3/);
+  const daily=createBackupReminderIcs({intervalDays:1,time:'21:00',now:beforeTime,uid:'daily@workers-ledger'});
+  assert.match(daily,/RRULE:FREQ=DAILY;INTERVAL=1/);
+  assert.match(ics,/BEGIN:VALARM[\s\S]*TRIGGER:PT0M[\s\S]*END:VALARM/);
+  assert.match(ics,/TZID:Europe\/Istanbul/);
+  assert.match(ics,/SUMMARY:تصدير النسخة، الآن/);
+  assert.throws(()=>createBackupReminderIcs({intervalDays:2}));
+  assert.throws(()=>createBackupReminderIcs({time:'25:00'}));
+});
+
+test('backup reminder settings validate supported frequencies and 24-hour times',()=>{
+  const state=fixture();
+  state.settings.backupReminderIntervalDays=3;
+  state.settings.backupReminderTime='21:00';
+  assert.equal(valid(state),true);
+  state.settings.backupReminderIntervalDays=2;
+  assert.equal(valid(state),false);
+  state.settings.backupReminderIntervalDays=1;
+  state.settings.backupReminderTime='25:00';
   assert.equal(valid(state),false);
 });
