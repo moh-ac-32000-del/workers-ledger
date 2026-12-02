@@ -30,5 +30,5 @@ export function createBackupReminderIcs({intervalDays=3,time='21:00',title='Work
     `RRULE:FREQ=DAILY;INTERVAL=${intervalDays}`,`SUMMARY:${escapeText(title)}`,`DESCRIPTION:${escapeText(description)}`,'STATUS:CONFIRMED','TRANSP:TRANSPARENT',
     'BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:PT0M',`DESCRIPTION:${escapeText(title)}`,'END:VALARM','END:VEVENT','END:VCALENDAR'
   ];
-  return lines.join('\\r\\n')+'\\r\\n';
+  return lines.join('\r\n')+'\r\n';
 }
