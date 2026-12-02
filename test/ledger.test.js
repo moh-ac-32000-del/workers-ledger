@@ -426,7 +426,7 @@ test('calendar backup reminder creates a recurring Istanbul-time ICS event with 
   assert.match(daily,/RRULE:FREQ=DAILY;INTERVAL=1/);
   assert.match(ics,/BEGIN:VALARM[\s\S]*TRIGGER:PT0M[\s\S]*END:VALARM/);
   assert.match(ics,/TZID:Europe\/Istanbul/);
-  assert.match(ics,/SUMMARY:تصدير النسخة\\, الآن/);
+  assert.match(ics,/SUMMARY:تصدير النسخة، الآن/);
   assert.throws(()=>createBackupReminderIcs({intervalDays:2}));
   assert.throws(()=>createBackupReminderIcs({time:'25:00'}));
 });
