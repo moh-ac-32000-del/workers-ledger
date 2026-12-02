@@ -402,6 +402,9 @@ test('IndexedDB daily backups are idempotent and pre-restore snapshots preserve 
   assert.equal(backups.filter(item=>item.reason==='daily').length,1);
   const daily=await readBackup(backups.find(item=>item.reason==='daily').id);
   assert.deepEqual(daily.state,await read());
+  const updated=await read();updated.workers[0].name='Updated worker';await write(updated);await ensureDailyBackup(sameDay);
+  const refreshed=await readBackup(backups.find(item=>item.reason==='daily').id);
+  assert.deepEqual(refreshed.state,await read());
   const before=await read();
   const id=await createSafetyBackup('pre-restore',new Date('2026-12-02T20:00:00+03:00'));
   const safety=await readBackup(id);
