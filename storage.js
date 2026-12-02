@@ -18,10 +18,7 @@ export async function ensureDailyBackup(now=new Date()){
   const stateRequest=store.get('state');
   stateRequest.onsuccess=()=>{
     if(!stateRequest.result)return;
-    const existing=store.get(id);
-    existing.onsuccess=()=>{
-      if(!existing.result)store.put({id,kind:'backup',createdAt:now.toISOString(),reason:'daily',state:structuredClone(stateRequest.result)},id);
-    };
+    store.put({id,kind:'backup',createdAt:now.toISOString(),reason:'daily',state:structuredClone(stateRequest.result)},id);
   };
   await done;
   return id;
