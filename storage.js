@@ -67,7 +67,7 @@ export function valid(s){
     &&(s.weekly===undefined||validLedger(s.weekly,true));
 }
 function validPeriod(period,weekly){
-  const keyPattern=weekly?/^\\d{4}-\\d{2}-\\d{2}$/:/^\\d{4}-(0[1-9]|1[0-2])$/;
+  const keyPattern=weekly?/^\d{4}-\d{2}-\d{2}$/:/^\d{4}-(0[1-9]|1[0-2])$/;
   return !!period&&keyPattern.test(period.key)&&(!weekly||validIsoDate(period.key))
     &&period.salaries&&typeof period.salaries==='object'&&!Array.isArray(period.salaries)&&Object.values(period.salaries).every(x=>Number.isFinite(x)&&x>=0)
     &&(period.rules===undefined||validRules(period.rules)&&(weekly?period.rules.days<=7:Number.isInteger(period.rules.days)&&period.rules.days<=31))
