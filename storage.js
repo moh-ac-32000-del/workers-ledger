@@ -55,7 +55,7 @@ export function valid(s){
     &&Number.isInteger(settings.retention)&&settings.retention>=0&&typeof settings.autoDelete==='boolean'&&(settings.operationLogOrder===undefined||['oldestFirst','newestFirst','alphabetical'].includes(settings.operationLogOrder))
     &&(settings.monthlyRules===undefined||validRules(settings.monthlyRules)&&Number.isInteger(settings.monthlyRules.days)&&settings.monthlyRules.days<=31)
     &&(settings.weeklyRules===undefined||validRules(settings.weeklyRules)&&settings.weeklyRules.days<=7)
-    &&(s.weekly===undefined||validLedger(s.weekly,true));
+    &&(settings.backupReminderIntervalDays===undefined||[1,3].includes(settings.backupReminderIntervalDays))&&(settings.backupReminderTime===undefined||typeof settings.backupReminderTime==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(settings.backupReminderTime))&&(s.weekly===undefined||validLedger(s.weekly,true));
 }
 function validPeriod(period,weekly){
   const keyPattern=weekly?/^\d{4}-\d{2}-\d{2}$/:/^\d{4}-(0[1-9]|1[0-2])$/;
