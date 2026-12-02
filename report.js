@@ -76,3 +76,13 @@ export function createReports({t, num, esc, amount, btn}) {
   }
   return {attendanceCards, salarySummary, activityGroups, workerReport,ruleSummary};
 }
+
+export function sortWorkers(workers,order='oldestFirst',locale='ar'){
+  const copy=[...workers];
+  if(order==='alphabetical'){
+    const collator=new Intl.Collator(locale,{sensitivity:'base',numeric:true});
+    return copy.sort((a,b)=>collator.compare(a.name??'',b.name??''));
+  }
+  if(order==='newestFirst')return copy.reverse();
+  return copy;
+}
