@@ -71,7 +71,7 @@ function periodTransitionNotice(){
 }
 function scopeTabs(){return `<div class="payroll-tabs" role="group" aria-label="${t('payrollType')}">${['monthly','weekly'].map(kind=>`<button type="button" data-action="scope:${kind}" aria-pressed="${payrollKind===kind}" class="${payrollKind===kind?'active':''}">${t(kind==='weekly'?'weeklyPayroll':'monthlyPayroll')}</button>`).join('')}</div>`;}
 function toast(msg){const e=document.querySelector('#toast');e.textContent=msg;e.style.display='block';setTimeout(()=>e.style.display='none',3500);}
-async function persist(next,{refresh=true}={}){normalizeState(next);try{await ensureDailyBackup();}catch{toast(t('backupDailyFailure'));}try{await write(next);}catch(e){if(e.message==='conflict'){state=await read();render();toast(t('conflict'));}throw e;}state=next;if(refresh)render();else appearance();}
+async function persist(next,{refresh=true}={}){normalizeState(next);try{await ensureDailyBackup();}catch{}try{await write(next);}catch(e){if(e.message==='conflict'){state=await read();render();toast(t('conflict'));}throw e;}try{await ensureDailyBackup();}catch{toast(t('backupDailyFailure'));}state=next;if(refresh)render();else appearance();}
 function appearance(theme=state.settings.theme){
   const root=document.documentElement;
   const dark=theme==='dark'||theme==='system'&&matchMedia('(prefers-color-scheme:dark)').matches;
