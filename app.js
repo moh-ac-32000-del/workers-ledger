@@ -260,7 +260,7 @@ document.addEventListener('submit',async e=>{
     await persist(next);toast(t(weekly?(applyCurrent?'weeklyRulesApplied':'weeklyRulesSaved'):(applyCurrent?'rulesApplied':'rulesSaved')));
   }catch(err){error.textContent=t(err.message==='duration'?'durationError':weekly?'weeklyRulesError':'rulesError');}
 });
-document.addEventListener('submit',async e=>{if(e.target.id!=='preferences')return;e.preventDefault();const f=new FormData(e.target);try{const next=structuredClone(state);next.settings={...next.settings,lang:f.get('lang'),theme:f.get('theme'),operationLogOrder:f.get('operationLogOrder'),backupReminderIntervalDays:Number(f.get('backupReminderIntervalDays')),backupReminderTime:String(f.get('backupReminderTime'))};if(![1,3].includes(next.settings.backupReminderIntervalDays)||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(next.settings.backupReminderTime))throw Error('invalid');await persist(next);toast(t('saved'));}catch{toast(t('invalid'));}});
+document.addEventListener('submit',async e=>{if(e.target.id!=='preferences')return;e.preventDefault();const f=new FormData(e.target);try{const next=structuredClone(state);next.settings={...next.settings,lang:f.get('lang'),theme:f.get('theme'),operationLogOrder:f.get('operationLogOrder'),backupReminderIntervalDays:Number(f.get('backupReminderIntervalDays')),backupReminderTime:String(f.get('backupReminderTime'))};if(![1,3].includes(next.settings.backupReminderIntervalDays)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(next.settings.backupReminderTime))throw Error('invalid');await persist(next);toast(t('saved'));}catch{toast(t('invalid'));}});
 document.addEventListener('change',async e=>{
   if(e.target.id!=='theme')return;
   const select=e.target,theme=select.value;
