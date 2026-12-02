@@ -412,3 +412,19 @@ test('IndexedDB daily backups are idempotent and pre-restore snapshots preserve 
   backups=await listBackups();
   assert.equal(backups.length,2);
 });
+
+test('calendar backup reminder creates a recurring Istanbul-time ICS event with an alarm',async()=>{
+  const {createBackupReminderIcs,nextReminderStart}=await import('../calendar-reminder.js');
+  const beforeTime=new Date('2026-12-02T15:00:00.000Z'); // 18:00 in Istanbul
+  assert.equal(nextReminderStart('21:00',beforeTime),'20261202T210000');
+  const afterTime=new Date('2026-12-02T19:00:00.000Z'); // 22:00 in Istanbul
+  assert.equal(nextReminderStart('21:00',afterTime),'20261203T210000');
+  const ics=createBackupReminderIcs({intervalDays:3,time:'21:00',title:'تصدير النسخة، الآن',description:'احفظ نسخة خارج الجهاز',now:beforeTime,uid:'test@workers-ledger'});
+  assert.match(ics,/DTSTART;TZID=Europe\/Istanbul:20261202T210000/);
+  assert.match(ics,/RRULE:FREQ=DAILY;INTERVAL=3/);
+  assert.match(ics,/BEGIN:VALARM[\s\S]*TRIGGER:PT0M[\s\S]*END:VALARM/);
+  assert.match(ics,/TZID:Europe\/Istanbul/);
+  assert.match(ics,/SUMMARY:تصدير النسخة\\, الآن/);
+  assert.throws(()=>createBackupReminderIcs({intervalDays:2}));
+  assert.throws(()=>createBackupReminderIcs({time:'25:00'}));
+});
