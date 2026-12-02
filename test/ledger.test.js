@@ -422,7 +422,8 @@ test('calendar backup reminder creates a recurring Istanbul-time ICS event with 
   const ics=createBackupReminderIcs({intervalDays:3,time:'21:00',title:'تصدير النسخة، الآن',description:'احفظ نسخة خارج الجهاز',now:beforeTime,uid:'test@workers-ledger'});
   assert.match(ics,/DTSTART;TZID=Europe\/Istanbul:20261202T210000/);
   assert.match(ics,/RRULE:FREQ=DAILY;INTERVAL=3/);
-  const daily=createBackupReminderIcs({intervalDays:1,time:'21:00',now:beforeTime,uid:'daily@workers-ledger'});\n  assert.match(daily,/RRULE:FREQ=DAILY;INTERVAL=1/);
+  const daily=createBackupReminderIcs({intervalDays:1,time:'21:00',now:beforeTime,uid:'daily@workers-ledger'});
+  assert.match(daily,/RRULE:FREQ=DAILY;INTERVAL=1/);
   assert.match(ics,/BEGIN:VALARM[\s\S]*TRIGGER:PT0M[\s\S]*END:VALARM/);
   assert.match(ics,/TZID:Europe\/Istanbul/);
   assert.match(ics,/SUMMARY:تصدير النسخة\\, الآن/);
