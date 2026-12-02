@@ -68,7 +68,7 @@ function periodTransitionNotice(){
   const period=activeLedger().month,calendarKey=period.kind==='weekly'?weekStart(date()):date().slice(0,7);
   if(calendarKey===period.key)return '';
   const label=period.kind==='weekly'?t('weeklyPeriod'):t('month');
-  return `<div class="calendar-period-note" role="status"><strong aria-hidden="true">⚠</strong> ${t('periodAdvancedNotice')} · ${esc(label)}: <bdi>${esc(period.key)}</bdi> ${btn(t('reviewPeriod'),'period-picker','compact-button')}</div>`;
+  return `<div class="period-transition-notice" role="status"><strong aria-hidden="true">⚠</strong> ${t('periodAdvancedNotice')} · ${esc(label)}: <bdi>${esc(period.key)}</bdi> ${btn(t('reviewPeriod'),'period-picker','compact-button')}</div>`;
 }
 function scopeTabs(){return `<div class="payroll-tabs" role="group" aria-label="${t('payrollType')}">${['monthly','weekly'].map(kind=>`<button type="button" data-action="scope:${kind}" aria-pressed="${payrollKind===kind}" class="${payrollKind===kind?'active':''}">${t(kind==='weekly'?'weeklyPayroll':'monthlyPayroll')}</button>`).join('')}</div>`;}
 function toast(msg){const e=document.querySelector('#toast');e.textContent=msg;e.style.display='block';setTimeout(()=>e.style.display='none',3500);}
@@ -303,6 +303,6 @@ async function startUpdates(){
   }catch{/* The payroll remains available even if the update check fails offline. */}
 }
 
-function refreshCalendarInfo(){const node=document.querySelector('.calendar-info');if(node&&state){node.innerHTML=calendarInfo();const periodNote=document.querySelector('.calendar-period-note');if(periodNote)periodNote.outerHTML=accountingPeriodNote();}}
+function refreshCalendarInfo(){const node=document.querySelector('.calendar-info');if(node&&state){node.innerHTML=calendarInfo();const periodNote=document.querySelector('.calendar-period-note');if(periodNote)periodNote.outerHTML=accountingPeriodNote();const transition=document.querySelector('.period-transition-notice');if(transition)transition.outerHTML=periodTransitionNotice();}}
 window.addEventListener('focus',refreshCalendarInfo);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshCalendarInfo();});
