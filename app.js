@@ -2,7 +2,7 @@ import {initializeLock,lockSettings} from './lock.js';
 import {createPortableTransferCode,parsePortableTransferCode,transferSummary,prepareRestore} from './transfer.js';
 import {createReports,monthlyOperations,sortMonthlyOperations} from './report.js';
 import {totals,debt,addEntry,closeMonth,cleanup,round,removeEntry,updateEntry,parseWorkDuration,removeWorker,setWorkerSalary,periodRules,DEFAULT_MONTHLY_RULES,setMonthlyRules,workDurationParts,DEFAULT_WEEKLY_RULES,setWeeklyRules,createWeeklyLedger,closeWeek,dateInPeriod,addCalendarDays,calendarMonthBounds,selectPeriod,periodWorkers,weekStart,validIsoDate} from './ledger.js';
-import {openStore,read,write,valid} from './storage.js';
+import {openStore,read,write,valid,ensureDailyBackup,createSafetyBackup} from './storage.js';
 import {translate} from './i18n.js';
 const APP_VERSION='22';
 const app=document.querySelector('#app'),dialog=document.querySelector('#dialog');
@@ -71,7 +71,7 @@ function periodTransitionNotice(){
 }
 function scopeTabs(){return `<div class="payroll-tabs" role="group" aria-label="${t('payrollType')}">${['monthly','weekly'].map(kind=>`<button type="button" data-action="scope:${kind}" aria-pressed="${payrollKind===kind}" class="${payrollKind===kind?'active':''}">${t(kind==='weekly'?'weeklyPayroll':'monthlyPayroll')}</button>`).join('')}</div>`;}
 function toast(msg){const e=document.querySelector('#toast');e.textContent=msg;e.style.display='block';setTimeout(()=>e.style.display='none',3500);}
-async function persist(next,{refresh=true}={}){normalizeState(next);try{await write(next);}catch(e){if(e.message==='conflict'){state=await read();render();toast(t('conflict'));}throw e;}state=next;if(refresh)render();else appearance();}
+async function persist(next,{refresh=true}={}){normalizeState(next);try{await ensureDailyBackup();}catch{toast('تنبيه: تعذر إنشاء النسخة المحلية اليومية؛ احفظ نسخة خارج الهاتف.');}try{await write(next);}catch(e){if(e.message==='conflict'){state=await read();render();toast(t('conflict'));}throw e;}state=next;if(refresh)render();else appearance();}
 function appearance(theme=state.settings.theme){
   const root=document.documentElement;
   const dark=theme==='dark'||theme==='system'&&matchMedia('(prefers-color-scheme:dark)').matches;
@@ -222,12 +222,13 @@ function confirmCodeRestore(candidate){
   const summary=transferSummary(candidate);
   const labels={monthlyWorkers:'monthlyPayroll',weeklyWorkers:'weeklyPayroll',openEntries:'openEntries',debtRecords:'debtRecords',archivedPeriods:'archivedPeriods'};
   modal(t('previewRestore'),`<p class="notice">${t('replaceAllNotice')}</p><dl class="salary-breakdown">${Object.entries(summary).map(([key,value])=>`<div><dt>${t(labels[key])}</dt><dd>${num(value)}</dd></div>`).join('')}</dl><div class="actions">${btn(t('cancel'),'dismiss')}<button class="primary" type="submit">${t('restoreAllData')}</button></div>`,async()=>{
+    try{await createSafetyBackup('pre-restore');}catch{dialog.querySelector('#form-error').textContent='تعذر حفظ نسخة أمان من البيانات الحالية؛ لم تتم الاستعادة.';return;}
     candidate=prepareRestore(candidate,state);
     // Import every copied record; retention cleanup is not part of the restore operation.
     await persist(candidate);reportContext=null;selected=null;dialog.close();toast(t('allDataRestored'));
   });
 }
-function download(){const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`workers-ledger-${date()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+async function download(){const latest=await read()??state,blob=new Blob([JSON.stringify(latest,null,2)],{type:'application/json'}),file=new File([blob],`workers-ledger-${date()}.json`,{type:'application/json'});if(navigator.canShare?.({files:[file]})&&navigator.share){try{await navigator.share({files:[file],title:'Workers Ledger backup'});toast('تم فتح قائمة المشاركة؛ اختر وجهة آمنة لحفظ النسخة.');return;}catch(error){if(error.name==='AbortError')return;}}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b)return;if(b.closest('form'))b.type='button';const [action,id]=b.dataset.action.split(':');try{if(action==='page'){page=id;if(id==='calc')payrollKind='monthly';if(id==='weekly')payrollKind='weekly';reportContext=null;render();}else if(action==='scope'){payrollKind=id;reportContext=null;render();}else if(action==='period-picker'){if(dialog.open)dialog.close();periodPicker();}else if(action==='dismiss')dialog.close();else if(action==='worker')worker(id);else if(action==='edit-entry'){const existing=activeLedger().month.entries.find(e=>e.id===id)??activeLedger().debts.find(e=>e.id===id&&e.type==='cash'&&e.month===activeLedger().month.key);if(existing){selected=existing.workerId;entry(existing.type,existing);}}else if(action==='entry')entry(id);else if(action==='add')editWorker();else if(action==='edit')editWorker(id);else if(action==='salary')editSalary(id);else if(action==='delete-worker')await requestDeleteWorker(id);else if(action==='close')review();else if(action==='archive')archive(Number(id));else if(action==='remove'&&confirm(t('deleteEntry'))){try{await persist(replaceLedger(state,removeEntry(activeLedger(),id)));dialog.close();worker(selected);}catch{toast(t('linked'));}}else if(action==='default-rules'){const prefix=id==='weekly'?'weekly':'monthly';document.querySelector('#'+prefix+'-days').value=prefix==='weekly'?6:30;document.querySelector('#'+prefix+'-hours').value='10.00';document.querySelector('#'+prefix+'-overtime').value=1.5;}else if(action==='update-app')location.assign('./update.html?v='+APP_VERSION);else if(action==='copy-all')await copyAllData();else if(action==='import-code')importCodeDialog();else if(action==='paste-code')await pasteCode();else if(action==='backup')download();else if(action==='restore')document.querySelector('#restore-file').click();else if(action==='print'){buildPrintReport();window.print();}else if(action==='install'){await installPrompt.prompt();installPrompt=null;render();}}catch{toast(t('invalid'));}});
 document.addEventListener('toggle',e=>{
   if(!e.target.matches?.('.settings-group,.rule-panel')||!e.target.isConnected)return;
@@ -262,7 +263,7 @@ document.addEventListener('change',async e=>{
     select.value=state.settings.theme;appearance();toast(t('invalid'));
   }finally{select.disabled=false;}
 });
-document.addEventListener('change',async e=>{if(e.target.id!=='restore-file'||!e.target.files[0])return;try{const next=JSON.parse(await e.target.files[0].text());if(!valid(next))throw Error();if(confirm(t('restoreNote'))){await persist(prepareRestore(next,state));}}catch{toast(t('restoreError'));}e.target.value='';});
+document.addEventListener('change',async e=>{if(e.target.id!=='restore-file'||!e.target.files[0])return;try{const next=JSON.parse(await e.target.files[0].text());if(!valid(next))throw Error();if(confirm(t('restoreNote'))){try{await createSafetyBackup('pre-restore');}catch{throw Error('pre-restore-backup');}await persist(prepareRestore(next,state));}}catch{toast(t('restoreError'));}e.target.value='';});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;if(state)render();});
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>state&&appearance());
 window.addEventListener('device-lock-change',()=>{if(state)render();});
