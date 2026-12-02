@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {totals,debt,addEntry,closeMonth,cleanup,setWorkerSalary} from '../ledger.js';
 import {valid} from '../storage.js';
-import {sortMonthlyOperations} from '../report.js';
+import {sortMonthlyOperations,sortWorkers} from '../report.js';
 const fixture=()=>({version:1,workers:[{id:'w',name:'Ali',salary:900}],month:{key:'2026-10',salaries:{w:900},entries:[]},debts:[{id:'o',workerId:'w',type:'opening',value:500,date:'2026-10-01'}],archives:[],settings:{lang:'ar',theme:'system',retention:365,autoDelete:false}});
 const tx=(s,type,value,extra={})=>addEntry(s,{id:crypto.randomUUID(),workerId:'w',type,value,date:'2026-10-02',note:'',...extra});
 test('salary, full-day absence, fractional delay and overtime',()=>{const s=fixture();tx(s,'absence',2);tx(s,'late',1.5);tx(s,'overtime',2.5);assert.deepEqual(totals(s.workers[0],s.month),{salary:900,absence:60,late:4.5,overtime:11.25,extra:0,advances:0,deduction:0,net:846.75,payable:846.75,deficit:0});assert.throws(()=>tx(s,'absence',0.5));});
@@ -441,4 +441,12 @@ test('backup reminder settings validate supported frequencies and 24-hour times'
   state.settings.backupReminderIntervalDays=1;
   state.settings.backupReminderTime='25:00';
   assert.equal(valid(state),false);
+});
+
+test('worker sorting is stable, locale-aware, and never mutates stored order',()=>{
+  const workers=[{id:'1',name:'Zeynep'},{id:'2',name:'Ahmet'},{id:'3',name:'Meryem'}];
+  assert.deepEqual(sortWorkers(workers,'oldestFirst').map(w=>w.id),['1','2','3']);
+  assert.deepEqual(sortWorkers(workers,'newestFirst').map(w=>w.id),['3','2','1']);
+  assert.deepEqual(sortWorkers(workers,'alphabetical','tr').map(w=>w.name),['Ahmet','Meryem','Zeynep']);
+  assert.deepEqual(workers.map(w=>w.id),['1','2','3']);
 });
