@@ -1,6 +1,6 @@
 import {validRules,validIsoDate} from './ledger.js';
 let db;
-const localDate=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+const localDate=(date=new Date())=>{const d=date;return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
 function transactionDone(tx){return new Promise((resolve,reject)=>{tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error??Error('storage'));tx.onabort=()=>reject(tx.error??Error('storage-abort'));});}
 export async function openStore(){
   db=await new Promise((resolve,reject)=>{
@@ -18,7 +18,7 @@ export async function openStore(){
 export async function read(){return new Promise((resolve,reject)=>{const r=db.transaction('ledger').objectStore('ledger').get('state');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 export async function write(state){return new Promise((resolve,reject)=>{const tx=db.transaction('ledger','readwrite'),store=tx.objectStore('ledger'),r=store.get('state');let conflict=false;r.onsuccess=()=>{if((r.result?.revision??0)!==(state.revision??0)){conflict=true;tx.abort();return;}store.put({...state,revision:(state.revision??0)+1},'state');};tx.oncomplete=()=>{state.revision=(state.revision??0)+1;resolve();};tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(conflict?Error('conflict'):tx.error);});}
 export async function ensureDailyBackup(now=new Date()){
-  const id='daily:'+localDate.call(null,now);
+  const id='daily:'+localDate(now);
   const tx=db.transaction(['ledger','backups'],'readwrite'),done=transactionDone(tx);
   const ledger=tx.objectStore('ledger'),backups=tx.objectStore('backups');
   const stateRequest=ledger.get('state');
