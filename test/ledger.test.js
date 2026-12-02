@@ -348,7 +348,49 @@ test('a closed period snapshot retains a worker hidden before closing',async()=>
 
 test('IndexedDB daily backups are idempotent and pre-restore snapshots preserve the current state',async()=>{
   const {openStore,write,read,ensureDailyBackup,createSafetyBackup,listBackups,readBackup}=await import('../storage.js');
-  assert.ok(globalThis.indexedDB,'Node test runtime must provide IndexedDB');
+  const records=new Map();
+  let database=null;
+  const makeDatabase=()=>{
+    const names=new Set();
+    const db={
+      objectStoreNames:{contains:name=>names.has(name)},
+      createObjectStore:name=>{names.add(name);return {};},
+      transaction:()=>{
+        let pending=0,completionQueued=false,aborted=false;
+        const tx={error:null,oncomplete:null,onerror:null,onabort:null,abort(){aborted=true;queueMicrotask(()=>tx.onabort?.());}};
+        const schedule=callback=>{
+          pending++;
+          queueMicrotask(()=>{
+            callback();pending--;
+            if(pending===0&&!completionQueued){
+              completionQueued=true;
+              queueMicrotask(()=>{completionQueued=false;if(pending===0&&!aborted)tx.oncomplete?.();});
+            }
+          });
+        };
+        const request=callback=>{const req={};schedule(()=>{req.result=callback();req.onsuccess?.();});return req;};
+        const store={
+          get:key=>request(()=>records.get(key)),
+          getAll:()=>request(()=>[...records.values()]),
+          put:(value,key)=>request(()=>{records.set(key,structuredClone(value));return key;})
+        };
+        tx.objectStore=()=>store;
+        return tx;
+      }
+    };
+    return db;
+  };
+  globalThis.indexedDB={
+    open:()=>{
+      const request={};
+      queueMicrotask(()=>{
+        if(!database){database=makeDatabase();request.result=database;request.onupgradeneeded?.();}
+        else request.result=database;
+        request.onsuccess?.();
+      });
+      return request;
+    }
+  };
   await openStore();
   const state=fixture();
   await write(state);
