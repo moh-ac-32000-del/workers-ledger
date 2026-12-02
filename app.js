@@ -5,7 +5,7 @@ import {totals,debt,addEntry,closeMonth,cleanup,round,removeEntry,updateEntry,pa
 import {openStore,read,write,valid,ensureDailyBackup,createSafetyBackup,listBackups,readBackup} from './storage.js';
 import {translate} from './i18n.js';
 import {createBackupReminderIcs} from './calendar-reminder.js';
-const APP_VERSION='23';
+const APP_VERSION='24';
 const app=document.querySelector('#app'),dialog=document.querySelector('#dialog');
 let newerVersionAvailable=false;
 let payrollKind='monthly';
