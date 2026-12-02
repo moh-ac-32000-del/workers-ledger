@@ -345,3 +345,25 @@ test('a closed period snapshot retains a worker hidden before closing',async()=>
  const {removeWorker}=await import('../ledger.js');const s=fixture();tx(s,'advance',100);removeWorker(s,'w','2026-10-15T00:00:00Z');closeMonth(s,'2026-11-01T00:00:00Z');
  assert.equal(s.archives[0].workers.length,1);assert.equal(s.archives[0].workers[0].id,'w');assert.equal(s.archives[0].entries.length,1);assert.equal(s.archives[0].workers[0].advances,100);
 });
+
+test('IndexedDB daily backups are idempotent and pre-restore snapshots preserve the current state',async()=>{
+  const {openStore,write,read,ensureDailyBackup,createSafetyBackup,listBackups,readBackup}=await import('../storage.js');
+  assert.ok(globalThis.indexedDB,'Node test runtime must provide IndexedDB');
+  await openStore();
+  const state=fixture();
+  await write(state);
+  const firstDay=new Date('2026-12-02T09:00:00+03:00');
+  const sameDay=new Date('2026-12-02T19:00:00+03:00');
+  await ensureDailyBackup(firstDay);
+  await ensureDailyBackup(sameDay);
+  let backups=await listBackups();
+  assert.equal(backups.filter(item=>item.reason==='daily').length,1);
+  const daily=await readBackup(backups.find(item=>item.reason==='daily').id);
+  assert.deepEqual(daily.state,await read());
+  const before=await read();
+  const id=await createSafetyBackup('pre-restore',new Date('2026-12-02T20:00:00+03:00'));
+  const safety=await readBackup(id);
+  assert.deepEqual(safety.state,before);
+  backups=await listBackups();
+  assert.equal(backups.length,2);
+});
