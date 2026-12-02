@@ -421,10 +421,22 @@ test('calendar backup reminder creates a recurring Istanbul-time ICS event with 
   assert.equal(nextReminderStart('21:00',afterTime),'20261203T210000');
   const ics=createBackupReminderIcs({intervalDays:3,time:'21:00',title:'تصدير النسخة، الآن',description:'احفظ نسخة خارج الجهاز',now:beforeTime,uid:'test@workers-ledger'});
   assert.match(ics,/DTSTART;TZID=Europe\/Istanbul:20261202T210000/);
-  assert.match(ics,/RRULE:FREQ=DAILY;INTERVAL=3/);
+  assert.match(ics,/RRULE:FREQ=DAILY;INTERVAL=3/);\n  const daily=createBackupReminderIcs({intervalDays:1,time:'21:00',now:beforeTime,uid:'daily@workers-ledger'});\n  assert.match(daily,/RRULE:FREQ=DAILY;INTERVAL=1/);
   assert.match(ics,/BEGIN:VALARM[\s\S]*TRIGGER:PT0M[\s\S]*END:VALARM/);
   assert.match(ics,/TZID:Europe\/Istanbul/);
   assert.match(ics,/SUMMARY:تصدير النسخة\\, الآن/);
   assert.throws(()=>createBackupReminderIcs({intervalDays:2}));
   assert.throws(()=>createBackupReminderIcs({time:'25:00'}));
+});
+
+test('backup reminder settings validate supported frequencies and 24-hour times',()=>{
+  const state=fixture();
+  state.settings.backupReminderIntervalDays=3;
+  state.settings.backupReminderTime='21:00';
+  assert.equal(valid(state),true);
+  state.settings.backupReminderIntervalDays=2;
+  assert.equal(valid(state),false);
+  state.settings.backupReminderIntervalDays=1;
+  state.settings.backupReminderTime='25:00';
+  assert.equal(valid(state),false);
 });
