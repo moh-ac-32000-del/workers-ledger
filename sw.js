@@ -1,4 +1,4 @@
-const VERSION='25';
+const VERSION='26';
 const CACHE='workers-ledger-v'+VERSION;
 const FILES=['./','./index.html','./style.css','./app.js','./calendar-reminder.js','./ledger.js','./storage.js','./i18n.js','./report.js','./html2pdf.bundle.min.js','./transfer.js','./lock.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil(
