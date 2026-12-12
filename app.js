@@ -5,7 +5,7 @@ import {totals,debt,addEntry,closeMonth,cleanup,round,removeEntry,updateEntry,pa
 import {openStore,read,write,valid,ensureDailyBackup,createSafetyBackup,listBackups,readBackup} from './storage.js';
 import {translate} from './i18n.js';
 import {createBackupReminderIcs} from './calendar-reminder.js';
-const APP_VERSION='25';
+const APP_VERSION='26';
 const app=document.querySelector('#app'),dialog=document.querySelector('#dialog');
 let newerVersionAvailable=false;
 let payrollKind='monthly';
@@ -188,27 +188,69 @@ function buildPrintReport(context=reportContext){
   root.innerHTML=reportMarkup(context);
   return root;
 }
+let pdfExportInProgress=false;
 async function sharePdf(){
+  if(pdfExportInProgress)return;
   const context=reportContext??{type:'all'};
   const markup=reportMarkup(context);
   if(!markup){toast(t('none'));return;}
-  if(typeof window.html2pdf!=='function'){toast(t('pdfError'));return;}
+  if(typeof window.html2pdf!=='function'){console.error('PDF export library is unavailable');toast(t('pdfError'));return;}
+  pdfExportInProgress=true;
   const wrapper=document.createElement('div');wrapper.className='pdf-export';wrapper.innerHTML=markup;
-  Object.assign(wrapper.style,{position:'fixed',left:'-10000px',top:'0',width:'186mm',padding:'0',background:'#fff',color:'#111',zIndex:'-1'});
+  // Keep the source in the viewport: html2canvas can fail or produce an empty
+  // canvas when its target is positioned thousands of pixels off-screen.
+  Object.assign(wrapper.style,{position:'fixed',left:'0',top:'0',width:'186mm',minHeight:'10mm',padding:'0',margin:'0',background:'#fff',color:'#111',zIndex:'-1',opacity:'0',pointerEvents:'none',overflow:'visible'});
   document.body.append(wrapper);
   try{
+    if(document.fonts?.ready)await document.fonts.ready;
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const filename=`workers-ledger-${context.type==='worker'?'worker-':''}${date()}.pdf`;
-    const pdf=await window.html2pdf().set({margin:[10,10,10,10],filename,image:{type:'jpeg',quality:0.96},html2canvas:{scale:1.6,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['tr','table','h3']}}).from(wrapper).toPdf().get('pdf');
-    const blob=pdf.output('blob'),file=new File([blob],filename,{type:'application/pdf'});
-    if(navigator.canShare?.({files:[file]})&&navigator.share){
-      try{await navigator.share({files:[file],title:t('sharePdf')});}
-      catch(error){if(error.name==='AbortError')return;downloadPdf(blob,filename);return;}
-    }else downloadPdf(blob,filename);
+    const pdf=await window.html2pdf().set({
+      margin:[10,10,10,10],filename,
+      image:{type:'jpeg',quality:0.96},
+      html2canvas:{
+        scale:1.5,useCORS:true,backgroundColor:'#ffffff',
+        scrollX:0,scrollY:0,windowWidth:Math.max(document.documentElement.clientWidth,wrapper.scrollWidth),
+        onclone:clonedDocument=>{
+          const cloned=clonedDocument.querySelector('.pdf-export');
+          if(cloned){cloned.style.opacity='1';cloned.style.position='static';cloned.style.left='auto';cloned.style.top='auto';cloned.style.zIndex='auto';cloned.style.pointerEvents='auto';}
+        }
+      },
+      jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
+      pagebreak:{mode:['css','legacy'],avoid:['tr','table','h3']}
+    }).from(wrapper).toPdf().get('pdf');
+    if(!pdf||typeof pdf.output!=='function')throw Error('PDF engine returned no document');
+    const blob=pdf.output('blob');
+    if(!(blob instanceof Blob)||blob.size===0)throw Error('PDF output is empty');
+    const canShareFiles=typeof File==='function'&&typeof navigator.share==='function'&&typeof navigator.canShare==='function';
+    if(canShareFiles){
+      const file=new File([blob],filename,{type:'application/pdf'});
+      let shareSupported=false;
+      try{shareSupported=navigator.canShare({files:[file]});}catch(error){console.warn('PDF file sharing capability check failed',error);}
+      if(shareSupported){
+        try{await navigator.share({files:[file],title:t('sharePdf')});toast(t('pdfReady'));return;}
+        catch(error){
+          if(error?.name==='AbortError')return;
+          console.warn('Native PDF sharing failed; falling back to file download',error);
+        }
+      }
+    }
+    downloadPdf(blob,filename);
     toast(t('pdfReady'));
-  }catch(error){console.error('PDF export failed',error);toast(t('pdfError'));}
-  finally{wrapper.remove();}
+  }catch(error){
+    console.error('PDF export failed',error);
+    toast(t('pdfError'));
+  }finally{
+    wrapper.remove();
+    pdfExportInProgress=false;
+  }
 }
-function downloadPdf(blob,filename){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}
+function downloadPdf(blob,filename){
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=filename;a.rel='noopener';
+  document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
 
 window.addEventListener('beforeprint',()=>{buildPrintReport(reportContext);restoreDialogAfterPrint=dialog.open;if(dialog.open)dialog.close();});
 window.addEventListener('afterprint',()=>{if(restoreDialogAfterPrint){dialog.showModal();restoreDialogAfterPrint=false;}});
