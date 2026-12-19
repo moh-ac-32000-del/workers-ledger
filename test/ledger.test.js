@@ -459,13 +459,14 @@ test('PWA version and update flow stay aligned without clearing local caches',as
     readFile(new URL('../sw.js',import.meta.url),'utf8'),
     readFile(new URL('../update.html',import.meta.url),'utf8')
   ]);
-  const appVersion=app.match(/const APP_VERSION='(\\d+)'/)?.[1];
-  const swVersion=sw.match(/const VERSION='(\\d+)'/)?.[1];
+  const appVersion=app.match(/const APP_VERSION='([0-9]+)'/)?.[1];
+  const swVersion=sw.match(/const VERSION='([0-9]+)'/)?.[1];
   assert.ok(appVersion,'app version must be declared');
   assert.ok(swVersion,'service worker version must be declared');
   assert.equal(appVersion,swVersion,'app and service worker versions must match');
   assert.match(sw,/type==='GET_VERSION'/);
   assert.match(updater,/type==='UPDATE_READY'/);
   assert.match(updater,/type==='SW_VERSION'/);
-  assert.doesNotMatch(updater,/unregister\\s*\\(|caches\\.delete/,'updater must never unregister the worker or delete caches');
+  assert.equal(updater.includes('unregister('),false,'updater must not unregister the worker');
+  assert.equal(updater.includes('caches.delete'),false,'updater must not delete caches');
 });
