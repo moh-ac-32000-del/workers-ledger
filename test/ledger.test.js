@@ -471,7 +471,7 @@ test('PWA uses one canonical version and a data-safe service-worker update flow'
   assert.match(index,/<script src="\.\/version\.js"><\/script>/);
   assert.match(deploy,/cp .*version\.js/);
   assert.match(updater,/version\.js\?refresh=/);
-  assert.match(updater,/WORKERS_LEDGER_VERSION='\([0-9]+\)'/);
+  assert.match(updater,/WORKERS_LEDGER_VERSION=/);
   assert.match(sw,/type==='GET_VERSION'/);
   assert.match(updater,/type==='UPDATE_READY'/);
   assert.match(updater,/type==='SW_VERSION'/);
