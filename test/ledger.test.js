@@ -1,5 +1,6 @@
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
+import {Script} from 'node:vm';
 import assert from 'node:assert/strict';
 import {totals,debt,addEntry,closeMonth,cleanup,setWorkerSalary} from '../ledger.js';
 import {valid} from '../storage.js';
@@ -469,4 +470,8 @@ test('PWA version and update flow stay aligned without clearing local caches',as
   assert.match(updater,/type==='SW_VERSION'/);
   assert.equal(updater.includes('unregister('),false,'updater must not unregister the worker');
   assert.equal(updater.includes('caches.delete'),false,'updater must not delete caches');
+  const inlineScript=updater.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+  assert.ok(inlineScript,'updater script must exist');
+  assert.doesNotThrow(()=>new Script(inlineScript),'updater JavaScript must parse');
+  assert.doesNotThrow(()=>new Script(sw),'service worker JavaScript must parse');
 });
