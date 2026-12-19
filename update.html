@@ -31,7 +31,7 @@ small{color:#9cacc7}
    const swResponse=await fetch(new URL('sw.js?refresh='+Date.now(),base),{cache:'no-store'});
    if(!swResponse.ok)throw Error('service-worker-script-unavailable');
    const swSource=await swResponse.text();
-   const versionMatch=swSource.match(/const VERSION='(\\d+)'/);
+   const versionMatch=swSource.match(/const VERSION='([0-9]+)'/);
    if(!versionMatch)throw Error('service-worker-version-unreadable');
    const expectedVersion=versionMatch[1];
    const registration=await navigator.serviceWorker.getRegistration(base.href);
@@ -44,7 +44,6 @@ small{color:#9cacc7}
      if((data?.type==='SW_VERSION'||data?.type==='UPDATE_READY')&&String(data.version)===expectedVersion)finish();
     };
     navigator.serviceWorker.addEventListener('message',listener);
-    window.__finishUpdateWait=finish;
    });
    const current=registration.active||navigator.serviceWorker.controller;
    current?.postMessage({type:'GET_VERSION'});
@@ -52,7 +51,7 @@ small{color:#9cacc7}
    (registration.active||registration.installing||registration.waiting)?.postMessage({type:'GET_VERSION'});
    let timeout;
    try{await Promise.race([ready,new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('update-timeout')),20000);})]);}
-   finally{clearTimeout(timeout);window.__finishUpdateWait=null;}
+   finally{clearTimeout(timeout);}
    status.textContent='اكتمل تحديث ملفات التطبيق. جارٍ فتح النسخة الجديدة…';
    location.replace(new URL('./?updated='+Date.now(),base).href);
   }catch(error){
