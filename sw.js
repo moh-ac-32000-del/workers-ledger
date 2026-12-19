@@ -1,6 +1,7 @@
-const VERSION='27';
+const VERSION='28';
 const CACHE='workers-ledger-v'+VERSION;
 const FILES=['./','./index.html','./style.css','./app.js','./calendar-reminder.js','./ledger.js','./storage.js','./i18n.js','./report.js','./html2pdf.bundle.min.js','./transfer.js','./lock.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
+self.addEventListener('message',event=>{if(event.data?.type==='GET_VERSION')event.source?.postMessage({type:'SW_VERSION',version:VERSION});});
 self.addEventListener('install',event=>event.waitUntil(
  caches.open(CACHE).then(cache=>cache.addAll(FILES.map(file=>new Request(new URL(file,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting())
 ));
