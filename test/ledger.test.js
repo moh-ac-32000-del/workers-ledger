@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {totals,debt,addEntry,closeMonth,cleanup,setWorkerSalary} from '../ledger.js';
 import {valid} from '../storage.js';
@@ -449,4 +450,22 @@ test('worker sorting is stable, locale-aware, and never mutates stored order',()
   assert.deepEqual(sortWorkers(workers,'newestFirst').map(w=>w.id),['3','2','1']);
   assert.deepEqual(sortWorkers(workers,'alphabetical','tr').map(w=>w.name),['Ahmet','Meryem','Zeynep']);
   assert.deepEqual(workers.map(w=>w.id),['1','2','3']);
+});
+
+
+test('PWA version and update flow stay aligned without clearing local caches',async()=>{
+  const [app,sw,updater]=await Promise.all([
+    readFile(new URL('../app.js',import.meta.url),'utf8'),
+    readFile(new URL('../sw.js',import.meta.url),'utf8'),
+    readFile(new URL('../update.html',import.meta.url),'utf8')
+  ]);
+  const appVersion=app.match(/const APP_VERSION='(\\d+)'/)?.[1];
+  const swVersion=sw.match(/const VERSION='(\\d+)'/)?.[1];
+  assert.ok(appVersion,'app version must be declared');
+  assert.ok(swVersion,'service worker version must be declared');
+  assert.equal(appVersion,swVersion,'app and service worker versions must match');
+  assert.match(sw,/type==='GET_VERSION'/);
+  assert.match(updater,/type==='UPDATE_READY'/);
+  assert.match(updater,/type==='SW_VERSION'/);
+  assert.doesNotMatch(updater,/unregister\\s*\\(|caches\\.delete/,'updater must never unregister the worker or delete caches');
 });
