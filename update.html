@@ -28,11 +28,11 @@ small{color:#9cacc7}
   try{
    if(!('serviceWorker'in navigator))throw Error('service-worker-unavailable');
    const base=new URL('./',location.href);
-   const swResponse=await fetch(new URL('sw.js?refresh='+Date.now(),base),{cache:'no-store'});
-   if(!swResponse.ok)throw Error('service-worker-script-unavailable');
+   const swResponse=await fetch(new URL('version.js?refresh='+Date.now(),base),{cache:'no-store'});
+   if(!swResponse.ok)throw Error('version-file-unavailable');
    const swSource=await swResponse.text();
-   const versionMatch=swSource.match(/const VERSION='([0-9]+)'/);
-   if(!versionMatch)throw Error('service-worker-version-unreadable');
+   const versionMatch=swSource.match(/WORKERS_LEDGER_VERSION='([0-9]+)'/);
+   if(!versionMatch)throw Error('version-file-unreadable');
    const expectedVersion=versionMatch[1];
    const registration=await navigator.serviceWorker.getRegistration(base.href);
    if(!registration)throw Error('service-worker-registration-missing');
