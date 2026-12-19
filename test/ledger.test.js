@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {readFile} from 'node:fs/promises';
+import {Script} from 'node:vm';
 import assert from 'node:assert/strict';
 import {totals,debt,addEntry,closeMonth,cleanup,setWorkerSalary} from '../ledger.js';
 import {valid} from '../storage.js';
@@ -449,4 +451,35 @@ test('worker sorting is stable, locale-aware, and never mutates stored order',()
   assert.deepEqual(sortWorkers(workers,'newestFirst').map(w=>w.id),['3','2','1']);
   assert.deepEqual(sortWorkers(workers,'alphabetical','tr').map(w=>w.name),['Ahmet','Meryem','Zeynep']);
   assert.deepEqual(workers.map(w=>w.id),['1','2','3']);
+});
+
+
+test('PWA uses one canonical version and a data-safe service-worker update flow',async()=>{
+  const [version,app,sw,index,deploy,updater]=await Promise.all([
+    readFile(new URL('../version.js',import.meta.url),'utf8'),
+    readFile(new URL('../app.js',import.meta.url),'utf8'),
+    readFile(new URL('../sw.js',import.meta.url),'utf8'),
+    readFile(new URL('../index.html',import.meta.url),'utf8'),
+    readFile(new URL('../.github/workflows/deploy.yml',import.meta.url),'utf8'),
+    readFile(new URL('../update.html',import.meta.url),'utf8')
+  ]);
+  assert.match(version,/WORKERS_LEDGER_VERSION='[0-9]+'/);
+  assert.match(app,/const APP_VERSION=globalThis\.WORKERS_LEDGER_VERSION/);
+  assert.match(sw,/importScripts\('\.\/version\.js'\)/);
+  assert.match(sw,/const VERSION=globalThis\.WORKERS_LEDGER_VERSION/);
+  assert.match(sw,/['"]\.\/version\.js['"]/);
+  assert.match(index,/<script src="\.\/version\.js"><\/script>/);
+  assert.match(deploy,/cp .*version\.js/);
+  assert.match(updater,/version\.js\?refresh=/);
+  assert.match(updater,/WORKERS_LEDGER_VERSION=/);
+  assert.match(sw,/type==='GET_VERSION'/);
+  assert.match(updater,/type==='UPDATE_READY'/);
+  assert.match(updater,/type==='SW_VERSION'/);
+  assert.equal(updater.includes('unregister('),false,'updater must not unregister the worker');
+  assert.equal(updater.includes('caches.delete'),false,'updater must not delete caches');
+  const inlineScript=updater.split('<script>')[1]?.split('</script>')[0];
+  assert.ok(inlineScript,'updater script must exist');
+  assert.doesNotThrow(()=>new Script(version),'version source must parse');
+  assert.doesNotThrow(()=>new Script(inlineScript),'updater JavaScript must parse');
+  assert.doesNotThrow(()=>new Script(sw),'service worker JavaScript must parse');
 });
