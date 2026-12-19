@@ -191,20 +191,27 @@ function buildPrintReport(context=reportContext){
 let pdfExportInProgress=false;
 async function sharePdf(){
   if(pdfExportInProgress)return;
+  let stage='report';
+  let wrapper=null;
   const context=reportContext??{type:'all'};
-  const markup=reportMarkup(context);
-  if(!markup){toast(t('none'));return;}
-  if(typeof window.html2pdf!=='function'){console.error('PDF export library is unavailable');toast(t('pdfError'));return;}
-  pdfExportInProgress=true;
-  const wrapper=document.createElement('div');wrapper.className='pdf-export';wrapper.innerHTML=markup;
-  // Keep the source in the viewport: html2canvas can fail or produce an empty
-  // canvas when its target is positioned thousands of pixels off-screen.
-  Object.assign(wrapper.style,{position:'fixed',left:'0',top:'0',width:'186mm',minHeight:'10mm',padding:'0',margin:'0',background:'#fff',color:'#111',zIndex:'-1',opacity:'0',pointerEvents:'none',overflow:'visible'});
-  document.body.append(wrapper);
   try{
+    stage='report';
+    const markup=reportMarkup(context);
+    if(!markup){toast(t('none'));return;}
+    stage='library';
+    if(typeof window.html2pdf!=='function')throw Object.assign(new Error('PDF library unavailable'),{pdfStage:'library'});
+    pdfExportInProgress=true;
+    stage='prepare';
+    wrapper=document.createElement('div');wrapper.className='pdf-export';wrapper.innerHTML=markup;
+    // Keep the source in the viewport: html2canvas can fail or produce an empty
+    // canvas when its target is positioned thousands of pixels off-screen.
+    Object.assign(wrapper.style,{position:'fixed',left:'0',top:'0',width:'186mm',minHeight:'10mm',padding:'0',margin:'0',background:'#fff',color:'#111',zIndex:'-1',opacity:'0',pointerEvents:'none',overflow:'visible'});
+    document.body.append(wrapper);
+    stage='fonts';
     if(document.fonts?.ready)await document.fonts.ready;
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const filename=`workers-ledger-${context.type==='worker'?'worker-':''}${date()}.pdf`;
+    stage='render';
     const pdf=await window.html2pdf().set({
       margin:[10,10,10,10],filename,
       image:{type:'jpeg',quality:0.96},
@@ -219,29 +226,35 @@ async function sharePdf(){
       jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
       pagebreak:{mode:['css','legacy'],avoid:['tr','table','h3']}
     }).from(wrapper).toPdf().get('pdf');
+    stage='blob';
     if(!pdf||typeof pdf.output!=='function')throw Error('PDF engine returned no document');
     const blob=pdf.output('blob');
     if(!(blob instanceof Blob)||blob.size===0)throw Error('PDF output is empty');
+    stage='share';
     const canShareFiles=typeof File==='function'&&typeof navigator.share==='function'&&typeof navigator.canShare==='function';
     if(canShareFiles){
       const file=new File([blob],filename,{type:'application/pdf'});
       let shareSupported=false;
-      try{shareSupported=navigator.canShare({files:[file]});}catch(error){console.warn('PDF file sharing capability check failed',error);}
+      try{shareSupported=navigator.canShare({files:[file]});}catch(error){console.warn('PDF file sharing capability check failed',error?.name||'Error');}
       if(shareSupported){
         try{await navigator.share({files:[file],title:t('sharePdf')});toast(t('pdfReady'));return;}
         catch(error){
           if(error?.name==='AbortError')return;
-          console.warn('Native PDF sharing failed; falling back to file download',error);
+          console.warn('Native PDF sharing failed; falling back to file download',error?.name||'Error');
         }
       }
     }
+    stage='download';
     downloadPdf(blob,filename);
     toast(t('pdfReady'));
   }catch(error){
-    console.error('PDF export failed',error);
-    toast(t('pdfError'));
+    const failedStage=error?.pdfStage||stage;
+    const labels={report:'بناء التقرير',library:'تحميل مكتبة PDF',prepare:'تجهيز التقرير',fonts:'تحميل الخطوط وتجهيز الصفحة',render:'تحويل التقرير إلى PDF',blob:'إنشاء ملف PDF النهائي',share:'مشاركة الملف',download:'تنزيل الملف'};
+    // Log only the failing stage and error class; never log report markup or payroll data.
+    console.error('PDF export failed at stage:',failedStage,'error:',error?.name||'Error');
+    toast(`${t('pdfError')} · ${labels[failedStage]||failedStage}`);
   }finally{
-    wrapper.remove();
+    wrapper?.remove();
     pdfExportInProgress=false;
   }
 }
