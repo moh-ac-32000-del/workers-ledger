@@ -470,6 +470,7 @@ test('PWA uses one canonical version and a data-safe service-worker update flow'
   assert.match(sw,/['"]\.\/version\.js['"]/);
   assert.match(index,/<script src="\.\/version\.js"><\/script>/);
   assert.match(deploy,/cp .*version\.js/);
+  assert.match(deploy,/cp .*html2pdf\.bundle\.min\.js/,'the PDF library must be included in the Pages artifact');
   assert.match(updater,/version\.js\?refresh=/);
   assert.match(updater,/WORKERS_LEDGER_VERSION=/);
   assert.match(sw,/type==='GET_VERSION'/);
