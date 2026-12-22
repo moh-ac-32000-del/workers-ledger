@@ -23,7 +23,7 @@ test('diagnostics bootstrap and application modules parse, and deployment includ
   assert.doesNotThrow(()=>new Script(inline),'early diagnostics bootstrap must parse');
   for(const path of ['../app.js','../diagnostics.js','../sw.js']){
     const result=spawnSync(process.execPath,['--check',new URL(path,import.meta.url).pathname],{encoding:'utf8'});
-    assert.equal(result.status,0,result.stderr||\`syntax check failed for \${path}\`);
+    assert.equal(result.status,0,result.stderr||('syntax check failed for '+path));
   }
   assert.ok(index.indexOf('<script>')<index.indexOf('html2pdf.bundle.min.js'),'bootstrap must run before PDF library');
   assert.match(app,/recordDiagnostic\('pdf-export'/);
