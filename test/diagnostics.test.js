@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {spawnSync} from 'node:child_process';
+import {Script} from 'node:vm';
 import {classifyDiagnosticError} from '../diagnostics.js';
 
 test('diagnostic classification returns safe stable codes, not raw error messages',()=>{
@@ -10,4 +13,21 @@ test('diagnostic classification returns safe stable codes, not raw error message
 });
 test('diagnostics module can be imported without browser globals',()=>{
   assert.doesNotThrow(()=>classifyDiagnosticError(new Error('PDF output is empty')));
+});
+
+test('diagnostics bootstrap and application modules parse, and deployment includes the module',async()=>{
+  const read=path=>readFile(new URL(path,import.meta.url),'utf8');
+  const [index,app,sw,deploy,version]=await Promise.all(['../index.html','../app.js','../sw.js','../.github/workflows/deploy.yml','../version.js'].map(read));
+  const inline=index.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+  assert.ok(inline,'early diagnostics bootstrap must load before external scripts');
+  assert.doesNotThrow(()=>new Script(inline),'early diagnostics bootstrap must parse');
+  for(const path of ['../app.js','../diagnostics.js','../sw.js']){
+    const result=spawnSync(process.execPath,['--check',new URL(path,import.meta.url).pathname],{encoding:'utf8'});
+    assert.equal(result.status,0,result.stderr||`syntax check failed for ${path}`);
+  }
+  assert.ok(index.indexOf('<script>')<index.indexOf('html2pdf.bundle.min.js'),'bootstrap must run before PDF library');
+  assert.match(app,/recordDiagnostic\\('pdf-export'/);
+  assert.match(sw,/['"]\\.\\/diagnostics\\.js['"]/);
+  assert.match(deploy,/diagnostics\\.js/);
+  assert.match(version,/WORKERS_LEDGER_VERSION='30'/);
 });
