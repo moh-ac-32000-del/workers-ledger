@@ -26,7 +26,9 @@ test('diagnostics bootstrap and application modules parse, and deployment includ
     assert.equal(result.status,0,result.stderr||('syntax check failed for '+path));
   }
   assert.ok(index.indexOf('<script>')<index.indexOf('html2pdf.bundle.min.js'),'bootstrap must run before PDF library');
-  assert.match(app,/recordDiagnostic\('pdf-export'/);\n  assert.match(app,/cloneScrollHeight/);\n  assert.match(app,/PDF_CANVAS_ZERO_DIMENSION/);
+  assert.match(app,/recordDiagnostic\('pdf-export'/);
+  assert.match(app,/cloneScrollHeight/);
+  assert.match(app,/PDF_CANVAS_ZERO_DIMENSION/);
   assert.match(sw,/['"]\.\/diagnostics\.js['"]/);
   assert.match(deploy,/diagnostics\.js/);
   assert.match(version,/WORKERS_LEDGER_VERSION='32'/);
