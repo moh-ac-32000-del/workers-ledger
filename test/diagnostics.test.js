@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import {Script} from 'node:vm';
-import {classifyDiagnosticError} from '../diagnostics.js';
+import {classifyDiagnosticError,sanitizeDiagnosticMetrics} from '../diagnostics.js';
 
 test('diagnostic classification returns safe stable codes, not raw error messages',()=>{
   assert.equal(classifyDiagnosticError(new Error('PDF library unavailable')),'PDF_LIBRARY_UNAVAILABLE');
@@ -30,4 +30,11 @@ test('diagnostics bootstrap and application modules parse, and deployment includ
   assert.match(sw,/['"]\.\/diagnostics\.js['"]/);
   assert.match(deploy,/diagnostics\.js/);
   assert.match(version,/WORKERS_LEDGER_VERSION='30'/);
+});
+
+test('PDF diagnostic metrics allow only bounded numeric, non-content fields',()=>{
+  const safe=sanitizeDiagnosticMetrics({reportTextChars:123,canvasWidth:1800,pdfPages:2,blobBytes:9000,workerName:'Private Name',salary:9999,rawText:'sensitive',fullUrl:'https://example.test/private'});
+  assert.deepEqual(safe,{reportTextChars:123,canvasWidth:1800,pdfPages:2,blobBytes:9000});
+  assert.equal(sanitizeDiagnosticMetrics({workerName:'Private Name',salary:9999}),null);
+  assert.equal(sanitizeDiagnosticMetrics({blobBytes:Infinity}),null);
 });
