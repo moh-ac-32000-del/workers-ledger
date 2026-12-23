@@ -1,7 +1,7 @@
 const MAX_EVENTS=30;
 const ALLOWED_FILES=new Set(['html2pdf.bundle.min.js','app.js','version.js','style.css','sw.js','diagnostics.js','index.html']);
 const events=[];
-const METRIC_KEYS=new Set(['reportTextChars','reportElements','reportBlocks','reportTables','reportRows','wrapperWidth','wrapperHeight','canvasWidth','canvasHeight','canvasNonWhiteSamples','canvasSampleCount','pdfPages','blobBytes']);
+const METRIC_KEYS=new Set(['reportTextChars','reportElements','reportBlocks','reportTables','reportRows','wrapperWidth','wrapperHeight','cloneFound','cloneClientWidth','cloneClientHeight','cloneScrollWidth','cloneScrollHeight','cloneOffsetWidth','cloneOffsetHeight','cloneRectWidth','cloneRectHeight','cloneParentClientWidth','cloneParentClientHeight','cloneParentScrollWidth','cloneParentScrollHeight','cloneParentRectWidth','cloneParentRectHeight','cloneDisplayNone','cloneVisibilityHidden','cloneOpacity','canvasExists','canvasWidth','canvasHeight','canvasNonWhiteSamples','canvasSampleCount','pdfPages','blobBytes']);
 export function sanitizeDiagnosticMetrics(metrics){
   if(!metrics||typeof metrics!=='object')return null;
   const safe={};
