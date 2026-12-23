@@ -1,6 +1,13 @@
 const MAX_EVENTS=30;
 const ALLOWED_FILES=new Set(['html2pdf.bundle.min.js','app.js','version.js','style.css','sw.js','diagnostics.js','index.html']);
 const events=[];
+const METRIC_KEYS=new Set(['reportTextChars','reportElements','reportBlocks','reportTables','reportRows','wrapperWidth','wrapperHeight','canvasWidth','canvasHeight','canvasNonWhiteSamples','canvasSampleCount','pdfPages','blobBytes']);
+export function sanitizeDiagnosticMetrics(metrics){
+  if(!metrics||typeof metrics!=='object')return null;
+  const safe={};
+  for(const key of METRIC_KEYS){const value=metrics[key];if(typeof value==='number'&&Number.isFinite(value))safe[key]=Math.max(-1,Math.min(100000000,Math.round(value)));}
+  return Object.keys(safe).length?safe:null;
+}
 const fileName=value=>{try{const name=new URL(value,globalThis.location?.href||'https://local.invalid').pathname.split('/').pop();return ALLOWED_FILES.has(name)?name:'other';}catch{return 'other';}};
 export function classifyDiagnosticError(error){
   const message=String(error?.message??error??'').toLowerCase();
@@ -19,11 +26,11 @@ export function classifyDiagnosticError(error){
   return 'UNCLASSIFIED_ERROR';
 }
 function push(event){
-  events.push({time:new Date(event.time||Date.now()).toISOString(),kind:String(event.kind||'runtime').slice(0,40),stage:String(event.stage||'').slice(0,30)||null,errorName:String(event.errorName||'').slice(0,40)||null,code:String(event.code||'').slice(0,50)||null,file:fileName(event.file||''),line:Number.isInteger(event.line)?event.line:null,column:Number.isInteger(event.column)?event.column:null,libraryType:['function','undefined','object','string','number','boolean'].includes(event.libraryType)?event.libraryType:null});
+  events.push({time:new Date(event.time||Date.now()).toISOString(),kind:String(event.kind||'runtime').slice(0,40),stage:String(event.stage||'').slice(0,30)||null,errorName:String(event.errorName||'').slice(0,40)||null,code:String(event.code||'').slice(0,50)||null,file:fileName(event.file||''),line:Number.isInteger(event.line)?event.line:null,column:Number.isInteger(event.column)?event.column:null,libraryType:['function','undefined','object','string','number','boolean'].includes(event.libraryType)?event.libraryType:null,metrics:sanitizeDiagnosticMetrics(event.metrics)});
   if(events.length>MAX_EVENTS)events.splice(0,events.length-MAX_EVENTS);
 }
 export function recordDiagnostic(kind,details={}){
-  push({kind,stage:details.stage,errorName:details.error?.name||details.errorName,code:details.code||classifyDiagnosticError(details.error),file:details.file,line:details.line,column:details.column,libraryType:details.libraryType});
+  push({kind,stage:details.stage,errorName:details.error?.name||details.errorName,code:details.code||classifyDiagnosticError(details.error),file:details.file,line:details.line,column:details.column,libraryType:details.libraryType,metrics:details.metrics});
 }
 export function initDiagnostics(){
   const early=globalThis.__WORKERS_LEDGER_EARLY_ERRORS;
