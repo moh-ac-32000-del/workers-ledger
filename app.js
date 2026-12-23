@@ -195,12 +195,12 @@ let pdfExportInProgress=false;
 let lastDiagnosticReport='';
 function showDiagnostics(){
   lastDiagnosticReport=JSON.stringify(getDiagnosticReport(APP_VERSION),null,2);
-  modal(t('diagnosticsTitle'),`<p class="settings-help">${t('diagnosticsPrivacy')}</p><pre class="diagnostic-report" dir="ltr">${esc(lastDiagnosticReport)}</pre><div class="actions">${btn(t('copyDiagnostics'),'copy-diagnostics','primary')}${btn(t('close'),'dismiss')}</div>`);
+  modal(t('diagnosticsTitle'),`<p class="settings-help">${t('diagnosticsPrivacy')}</p><pre class="diagnostic-report" dir="ltr">${esc(lastDiagnosticReport)}</pre><div class="actions">${btn(t('copyDiagnostics'),'copy-diagnostics','primary')}${btn(t('diagnosticsTitleClose'),'dismiss')}</div>`);
 }
 async function copyDiagnostics(){
   if(!lastDiagnosticReport)return;
   try{await navigator.clipboard.writeText(lastDiagnosticReport);toast(t('diagnosticsCopied'));}
-  catch{modal(t('diagnosticsTitle'),`<p>${t('diagnosticsCopyFallback')}</p><textarea id="diagnostics-copy-fallback" rows="10" readonly dir="ltr">${esc(lastDiagnosticReport)}</textarea><div class="actions">${btn(t('close'),'dismiss')}</div>`);const field=dialog.querySelector('#diagnostics-copy-fallback');field?.focus();field?.select();}
+  catch{modal(t('diagnosticsTitle'),`<p>${t('diagnosticsCopyFallback')}</p><textarea id="diagnostics-copy-fallback" rows="10" readonly dir="ltr">${esc(lastDiagnosticReport)}</textarea><div class="actions">${btn(t('diagnosticsTitleClose'),'dismiss')}</div>`);const field=dialog.querySelector('#diagnostics-copy-fallback');field?.focus();field?.select();}
 }
 async function sharePdf(){
   if(pdfExportInProgress)return;
