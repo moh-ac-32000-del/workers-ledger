@@ -27,14 +27,16 @@ test('diagnostics bootstrap and application modules parse, and deployment includ
   }
   assert.ok(index.indexOf('<script>')<index.indexOf('html2pdf.bundle.min.js'),'bootstrap must run before PDF library');
   assert.match(app,/recordDiagnostic\('pdf-export'/);
+  assert.match(app,/cloneScrollHeight/);
+  assert.match(app,/PDF_CANVAS_ZERO_DIMENSION/);
   assert.match(sw,/['"]\.\/diagnostics\.js['"]/);
   assert.match(deploy,/diagnostics\.js/);
-  assert.match(version,/WORKERS_LEDGER_VERSION='31'/);
+  assert.match(version,/WORKERS_LEDGER_VERSION='32'/);
 });
 
 test('PDF diagnostic metrics allow only bounded numeric, non-content fields',()=>{
-  const safe=sanitizeDiagnosticMetrics({reportTextChars:123,canvasWidth:1800,pdfPages:2,blobBytes:9000,workerName:'Private Name',salary:9999,rawText:'sensitive',fullUrl:'https://example.test/private'});
-  assert.deepEqual(safe,{reportTextChars:123,canvasWidth:1800,pdfPages:2,blobBytes:9000});
+  const safe=sanitizeDiagnosticMetrics({reportTextChars:123,cloneScrollHeight:19693,cloneFound:1,canvasWidth:1800,pdfPages:2,blobBytes:9000,workerName:'Private Name',salary:9999,rawText:'sensitive',fullUrl:'https://example.test/private'});
+  assert.deepEqual(safe,{reportTextChars:123,cloneFound:1,cloneScrollHeight:19693,canvasWidth:1800,pdfPages:2,blobBytes:9000});
   assert.equal(sanitizeDiagnosticMetrics({workerName:'Private Name',salary:9999}),null);
   assert.equal(sanitizeDiagnosticMetrics({blobBytes:Infinity}),null);
 });
