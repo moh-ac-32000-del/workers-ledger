@@ -225,6 +225,7 @@ async function sharePdf(){
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const filename=`workers-ledger-${context.type==='worker'?'worker-':''}${date()}.pdf`;
     stage='render';
+    const pdfCloneMetrics={};
     const sourceMetrics={
       reportTextChars:(wrapper.innerText||wrapper.textContent||'').trim().length,
       reportElements:wrapper.querySelectorAll('*').length,
@@ -243,7 +244,35 @@ async function sharePdf(){
         scrollX:0,scrollY:0,windowWidth:Math.max(document.documentElement.clientWidth,wrapper.scrollWidth),
         onclone:clonedDocument=>{
           const cloned=clonedDocument.querySelector('.pdf-export');
-          if(cloned){cloned.style.opacity='1';cloned.style.position='static';cloned.style.left='auto';cloned.style.top='auto';cloned.style.zIndex='auto';cloned.style.pointerEvents='auto';}
+          if(cloned){
+            cloned.style.opacity='1';cloned.style.position='static';cloned.style.left='auto';cloned.style.top='auto';cloned.style.zIndex='auto';cloned.style.pointerEvents='auto';
+            const rect=cloned.getBoundingClientRect();
+            const parent=cloned.closest('.html2pdf__container')||cloned.parentElement;
+            const parentRect=parent?.getBoundingClientRect();
+            const metrics={
+              cloneFound:1,
+              cloneClientWidth:cloned.clientWidth,
+              cloneClientHeight:cloned.clientHeight,
+              cloneScrollWidth:cloned.scrollWidth,
+              cloneScrollHeight:cloned.scrollHeight,
+              cloneOffsetWidth:cloned.offsetWidth,
+              cloneOffsetHeight:cloned.offsetHeight,
+              cloneRectWidth:Math.round(rect.width),
+              cloneRectHeight:Math.round(rect.height),
+              cloneParentClientWidth:parent?.clientWidth||0,
+              cloneParentClientHeight:parent?.clientHeight||0,
+              cloneParentScrollWidth:parent?.scrollWidth||0,
+              cloneParentScrollHeight:parent?.scrollHeight||0,
+              cloneParentRectWidth:Math.round(parentRect?.width||0),
+              cloneParentRectHeight:Math.round(parentRect?.height||0),
+              cloneDisplayNone:getComputedStyle(cloned).display==='none'?1:0,
+              cloneVisibilityHidden:getComputedStyle(cloned).visibility==='hidden'?1:0,
+              cloneOpacity:Math.round((Number.parseFloat(getComputedStyle(cloned).opacity)||0)*1000)
+            };
+            Object.assign(pdfCloneMetrics,metrics);
+          }else{
+            pdfCloneMetrics.cloneFound=0;
+          }
         }
       },
       jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
@@ -272,8 +301,8 @@ async function sharePdf(){
       }catch{canvasNonWhiteSamples=-1;}
     }
     const pdfPages=Number(pdf.internal?.getNumberOfPages?.())||0;
-    const renderMetrics={...sourceMetrics,canvasWidth:Number(canvas?.width)||0,canvasHeight:Number(canvas?.height)||0,canvasNonWhiteSamples,canvasSampleCount,pdfPages,blobBytes:blob.size};
-    const renderCode=sourceMetrics.reportTextChars===0||sourceMetrics.reportBlocks===0?'PDF_SOURCE_EMPTY':!canvas||!canvas.width||!canvas.height?'PDF_CANVAS_MISSING':canvasNonWhiteSamples===0?'PDF_CANVAS_BLANK':canvasNonWhiteSamples<0?'PDF_CANVAS_SAMPLE_UNAVAILABLE':pdfPages===0?'PDF_PAGES_MISSING':'PDF_RENDER_NONEMPTY';
+    const renderMetrics={...sourceMetrics,...pdfCloneMetrics,canvasExists:canvas?1:0,canvasWidth:Number(canvas?.width)||0,canvasHeight:Number(canvas?.height)||0,canvasNonWhiteSamples,canvasSampleCount,pdfPages,blobBytes:blob.size};
+    const renderCode=sourceMetrics.reportTextChars===0||sourceMetrics.reportBlocks===0?'PDF_SOURCE_EMPTY':!canvas?'PDF_CANVAS_MISSING':!canvas.width||!canvas.height?'PDF_CANVAS_ZERO_DIMENSION':canvasNonWhiteSamples===0?'PDF_CANVAS_BLANK':canvasNonWhiteSamples<0?'PDF_CANVAS_SAMPLE_UNAVAILABLE':pdfPages===0?'PDF_PAGES_MISSING':'PDF_RENDER_NONEMPTY';
     recordDiagnostic('pdf-render-metrics',{stage:'render',code:renderCode,metrics:renderMetrics});
     stage='share';
     const canShareFiles=typeof File==='function'&&typeof navigator.share==='function'&&typeof navigator.canShare==='function';
