@@ -225,7 +225,17 @@ async function sharePdf(){
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const filename=`workers-ledger-${context.type==='worker'?'worker-':''}${date()}.pdf`;
     stage='render';
-    const pdf=await window.html2pdf().set({
+    const sourceMetrics={
+      reportTextChars:(wrapper.innerText||wrapper.textContent||'').trim().length,
+      reportElements:wrapper.querySelectorAll('*').length,
+      reportBlocks:wrapper.querySelectorAll('.worker-report').length,
+      reportTables:wrapper.querySelectorAll('table').length,
+      reportRows:wrapper.querySelectorAll('tr').length,
+      wrapperWidth:Math.round(wrapper.getBoundingClientRect().width),
+      wrapperHeight:Math.round(wrapper.getBoundingClientRect().height)
+    };
+    stage='render';
+    const worker=window.html2pdf().set({
       margin:[10,10,10,10],filename,
       image:{type:'jpeg',quality:0.96},
       html2canvas:{
@@ -238,11 +248,33 @@ async function sharePdf(){
       },
       jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
       pagebreak:{mode:['css','legacy'],avoid:['tr','table','h3']}
-    }).from(wrapper).toPdf().get('pdf');
+    }).from(wrapper).toPdf();
+    const pdf=await worker.get('pdf');
+    const canvas=await worker.get('canvas');
     stage='blob';
     if(!pdf||typeof pdf.output!=='function')throw Error('PDF engine returned no document');
     const blob=pdf.output('blob');
     if(!(blob instanceof Blob)||blob.size===0)throw Error('PDF output is empty');
+    let canvasNonWhiteSamples=-1,canvasSampleCount=0;
+    if(canvas&&canvas.width>0&&canvas.height>0){
+      try{
+        const context2d=canvas.getContext('2d',{willReadFrequently:true});
+        if(context2d){
+          const grid=20;
+          for(let y=0;y<grid;y++)for(let x=0;x<grid;x++){
+            const px=Math.min(canvas.width-1,Math.floor((x+0.5)*canvas.width/grid));
+            const py=Math.min(canvas.height-1,Math.floor((y+0.5)*canvas.height/grid));
+            const pixel=context2d.getImageData(px,py,1,1).data;
+            canvasSampleCount++;
+            if(pixel[3]>0&&(pixel[0]<245||pixel[1]<245||pixel[2]<245))canvasNonWhiteSamples++;
+          }
+        }
+      }catch{canvasNonWhiteSamples=-1;}
+    }
+    const pdfPages=Number(pdf.internal?.getNumberOfPages?.())||0;
+    const renderMetrics={...sourceMetrics,canvasWidth:Number(canvas?.width)||0,canvasHeight:Number(canvas?.height)||0,canvasNonWhiteSamples,canvasSampleCount,pdfPages,blobBytes:blob.size};
+    const renderCode=sourceMetrics.reportTextChars===0||sourceMetrics.reportBlocks===0?'PDF_SOURCE_EMPTY':!canvas||!canvas.width||!canvas.height?'PDF_CANVAS_MISSING':canvasNonWhiteSamples===0?'PDF_CANVAS_BLANK':canvasNonWhiteSamples<0?'PDF_CANVAS_SAMPLE_UNAVAILABLE':pdfPages===0?'PDF_PAGES_MISSING':'PDF_RENDER_NONEMPTY';
+    recordDiagnostic('pdf-render-metrics',{stage:'render',code:renderCode,metrics:renderMetrics});
     stage='share';
     const canShareFiles=typeof File==='function'&&typeof navigator.share==='function'&&typeof navigator.canShare==='function';
     if(canShareFiles){
