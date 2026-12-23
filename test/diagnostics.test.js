@@ -29,7 +29,7 @@ test('diagnostics bootstrap and application modules parse, and deployment includ
   assert.match(app,/recordDiagnostic\('pdf-export'/);
   assert.match(sw,/['"]\.\/diagnostics\.js['"]/);
   assert.match(deploy,/diagnostics\.js/);
-  assert.match(version,/WORKERS_LEDGER_VERSION='30'/);
+  assert.match(version,/WORKERS_LEDGER_VERSION='31'/);
 });
 
 test('PDF diagnostic metrics allow only bounded numeric, non-content fields',()=>{
