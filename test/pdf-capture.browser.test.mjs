@@ -39,9 +39,9 @@ try{
       for(let i=1;i<streams.length;i++)for(const command of streams[i]||[]){
         if(typeof command!=='string')continue;
         contentChars+=command.length;
-        textOperators+=(command.match(/\\b(?:BT|Tj|TJ|ET)\\b/g)||[]).length;
-        imageOperators+=(command.match(/\\bDo\\b/g)||[]).length;
-        pathOperators+=(command.match(/\\b(?:re|m|l|c|h|S|s|f|F|B|b)\\b/g)||[]).length;
+        textOperators+=(command.match(/\b(?:BT|Tj|TJ|ET)\b/g)||[]).length;
+        imageOperators+=(command.match(/\bDo\b/g)||[]).length;
+        pathOperators+=(command.match(/\b(?:re|m|l|c|h|S|s|f|F|B|b)\b/g)||[]).length;
       }
       const output={pages:Number(pdf.internal?.getNumberOfPages?.())||0,contentChars,textOperators,imageOperators,pathOperators,canvasWidth:canvas?.width??-1,canvasHeight:canvas?.height??-1,blobBytes:pdf.output('blob').size};
       wrapper.remove();
