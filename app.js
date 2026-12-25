@@ -243,6 +243,10 @@ async function sharePdf(){
         scale:1.5,useCORS:true,backgroundColor:'#ffffff',
         scrollX:0,scrollY:0,windowWidth:Math.max(document.documentElement.clientWidth,wrapper.scrollWidth),
         onclone:clonedDocument=>{
+          // html2pdf places its cloned container inside an off-screen, clipped overlay.
+          // Bring that overlay into the clone viewport so html2canvas can capture the full report.
+          const overlay=clonedDocument.querySelector('.html2pdf__overlay');
+          if(overlay)Object.assign(overlay.style,{position:'fixed',left:'0',right:'auto',top:'0',bottom:'auto',width:'max-content',height:'auto',overflow:'visible'});
           const cloned=clonedDocument.querySelector('.pdf-export');
           if(cloned){
             cloned.style.opacity='1';cloned.style.position='static';cloned.style.left='auto';cloned.style.top='auto';cloned.style.zIndex='auto';cloned.style.pointerEvents='auto';

@@ -18,3 +18,9 @@ jobs:
         run: node --check app.js
       - name: Run ledger regression tests
         run: npm test
+      - name: Install isolated browser test dependency
+        run: npm install --no-save playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Verify PDF capture in Chromium
+        run: node test/pdf-capture.browser.test.mjs
