@@ -301,8 +301,29 @@ async function sharePdf(){
       }catch{canvasNonWhiteSamples=-1;}
     }
     const pdfPages=Number(pdf.internal?.getNumberOfPages?.())||0;
-    const renderMetrics={...sourceMetrics,...pdfCloneMetrics,canvasExists:canvas?1:0,canvasWidth:Number(canvas?.width)||0,canvasHeight:Number(canvas?.height)||0,canvasNonWhiteSamples,canvasSampleCount,pdfPages,blobBytes:blob.size};
-    const renderCode=sourceMetrics.reportTextChars===0||sourceMetrics.reportBlocks===0?'PDF_SOURCE_EMPTY':!canvas?'PDF_CANVAS_MISSING':!canvas.width||!canvas.height?'PDF_CANVAS_ZERO_DIMENSION':canvasNonWhiteSamples===0?'PDF_CANVAS_BLANK':canvasNonWhiteSamples<0?'PDF_CANVAS_SAMPLE_UNAVAILABLE':pdfPages===0?'PDF_PAGES_MISSING':'PDF_RENDER_NONEMPTY';
+    const pdfPageStreams=Array.isArray(pdf.internal?.pages)?pdf.internal.pages:null;
+    let pdfPageStreamCount=pdfPageStreams?Math.max(0,pdfPageStreams.length-1):-1;
+    let pdfPageContentEntries=0,pdfPageContentChars=0,pdfPageNonemptyCount=0;
+    let pdfTextOperators=0,pdfImageOperators=0,pdfPathOperators=0;
+    if(pdfPageStreams){
+      for(let pageIndex=1;pageIndex<pdfPageStreams.length;pageIndex++){
+        const page=pdfPageStreams[pageIndex];
+        if(!Array.isArray(page))continue;
+        let pageChars=0;
+        for(const command of page){
+          if(typeof command!=='string')continue;
+          pdfPageContentEntries++;pageChars+=command.length;
+          pdfTextOperators+=(command.match(/\b(?:BT|Tj|TJ|ET)\\b/g)||[]).length;
+          pdfImageOperators+=(command.match(/\bDo\\b/g)||[]).length;
+          pdfPathOperators+=(command.match(/\b(?:re|m|l|c|h|S|s|f|F|B|b)\\b/g)||[]).length;
+        }
+        pdfPageContentChars+=pageChars;
+        if(pageChars>0)pdfPageNonemptyCount++;
+      }
+    }
+    const pdfCurrentPage=Number(pdf.internal?.getCurrentPageInfo?.().pageNumber)||0;
+    const renderMetrics={...sourceMetrics,...pdfCloneMetrics,canvasExists:canvas?1:0,canvasWidth:Number(canvas?.width)||0,canvasHeight:Number(canvas?.height)||0,canvasNonWhiteSamples,canvasSampleCount,pdfPages,pdfPageStreamCount,pdfPageContentEntries,pdfPageContentChars,pdfPageNonemptyCount,pdfTextOperators,pdfImageOperators,pdfPathOperators,pdfCurrentPage,blobBytes:blob.size};
+    const renderCode=sourceMetrics.reportTextChars===0||sourceMetrics.reportBlocks===0?'PDF_SOURCE_EMPTY':pdfPages===0?'PDF_PAGES_MISSING':pdfPageStreams===null?'PDF_PAGE_STREAMS_UNAVAILABLE':pdfPageContentEntries===0||pdfPageContentChars===0?'PDF_PAGE_CONTENT_EMPTY':pdfTextOperators+pdfImageOperators+pdfPathOperators===0?'PDF_PAGE_NO_DRAW_OPERATORS':'PDF_PAGE_DRAW_OPERATORS_PRESENT';
     recordDiagnostic('pdf-render-metrics',{stage:'render',code:renderCode,metrics:renderMetrics});
     stage='share';
     const canShareFiles=typeof File==='function'&&typeof navigator.share==='function'&&typeof navigator.canShare==='function';
