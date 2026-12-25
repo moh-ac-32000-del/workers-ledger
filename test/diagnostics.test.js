@@ -31,6 +31,8 @@ test('diagnostics bootstrap and application modules parse, and deployment includ
   assert.match(app,/PDF_PAGE_CONTENT_EMPTY/);
   assert.match(app,/pdf\.internal\?\.pages/);
   assert.match(app,/pdfTextOperators/);
+  assert.match(app,/command\.match\(\/\\b\(\?:BT\|Tj\|TJ\|ET\)\\b\/g\)/,'PDF text operator counter must use word boundaries on both sides');
+  assert.match(app,/command\.match\(\/\\bDo\\b\/g\)/,'PDF image operator counter must use word boundaries on both sides');
   assert.match(sw,/['"]\.\/diagnostics\.js['"]/);
   assert.match(deploy,/diagnostics\.js/);
   assert.match(version,/WORKERS_LEDGER_VERSION='33'/);
