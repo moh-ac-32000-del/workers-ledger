@@ -313,9 +313,9 @@ async function sharePdf(){
         for(const command of page){
           if(typeof command!=='string')continue;
           pdfPageContentEntries++;pageChars+=command.length;
-          pdfTextOperators+=(command.match(/\b(?:BT|Tj|TJ|ET)\\b/g)||[]).length;
-          pdfImageOperators+=(command.match(/\bDo\\b/g)||[]).length;
-          pdfPathOperators+=(command.match(/\b(?:re|m|l|c|h|S|s|f|F|B|b)\\b/g)||[]).length;
+          pdfTextOperators+=(command.match(/\b(?:BT|Tj|TJ|ET)\b/g)||[]).length;
+          pdfImageOperators+=(command.match(/\bDo\b/g)||[]).length;
+          pdfPathOperators+=(command.match(/\b(?:re|m|l|c|h|S|s|f|F|B|b)\b/g)||[]).length;
         }
         pdfPageContentChars+=pageChars;
         if(pageChars>0)pdfPageNonemptyCount++;
