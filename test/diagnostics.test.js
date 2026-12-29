@@ -28,6 +28,9 @@ test('diagnostics bootstrap and application modules parse, and deployment includ
   assert.ok(index.indexOf('<script>')<index.indexOf('html2pdf.bundle.min.js'),'bootstrap must run before PDF library');
   assert.match(app,/recordDiagnostic\('pdf-export'/);
   assert.match(app,/cloneScrollHeight/);
+  assert.match(app,/querySelector\('\.html2pdf__overlay'\)/,'PDF clone must find the off-screen html2pdf overlay');
+  assert.match(app,/overflow:'visible'/,'PDF clone overlay must not clip the report');
+  assert.match(app,/left:'0'/,'PDF clone overlay must be moved into the viewport');
   assert.match(app,/PDF_PAGE_CONTENT_EMPTY/);
   assert.match(app,/pdf\.internal\?\.pages/);
   assert.match(app,/pdfTextOperators/);
@@ -35,7 +38,7 @@ test('diagnostics bootstrap and application modules parse, and deployment includ
   assert.match(app,/command\.match\(\/\\bDo\\b\/g\)/,'PDF image operator counter must use word boundaries on both sides');
   assert.match(sw,/['"]\.\/diagnostics\.js['"]/);
   assert.match(deploy,/diagnostics\.js/);
-  assert.match(version,/WORKERS_LEDGER_VERSION='33'/);
+  assert.match(version,/WORKERS_LEDGER_VERSION='34'/);
 });
 
 test('PDF diagnostic metrics allow only bounded numeric, non-content fields',()=>{
