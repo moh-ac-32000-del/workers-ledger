@@ -12,3 +12,11 @@ jobs:
           node-version: 24
       - run: npm test
       - run: node --check app.js && node --check storage.js && node --check sw.js
+      - name: Install isolated browser test dependency
+        run: npm install --no-save playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Verify PDF capture in Chromium
+        run: node test/pdf-capture.browser.test.mjs
+      - name: Verify real worker report PDF rendering
+        run: node test/pdf-report-multi-worker.browser.test.mjs
