@@ -51,7 +51,7 @@ try{
     return out;
   });
   const production=results.find(x=>x.name==='production-static-hidden');
-  if(!production||production.canvasWidth<=0||production.canvasHeight<=0||production.nonWhiteSamples===0||production.pdfPages<1||production.pdfBlobBytes<1000){
+  if(!production||production.canvasWidth<=0||production.canvasHeight<=0||production.nonWhitePixels===0||production.pdfPages<1||production.pdfBlobBytes<1000){
     throw new Error('Production-style hidden static report did not render into a non-empty PDF: '+JSON.stringify(production));
   }
   console.log(JSON.stringify(results,null,2));
