@@ -37,6 +37,8 @@ try{
       const canvas=await worker.get('canvas');
       const pdf=await worker.get('pdf');
       const blob=pdf.output('blob');
+      const rawPdf=await blob.text();
+      const pageCommands=Array.isArray(pdf.internal?.pages?.[1])?pdf.internal.pages[1]:[];
       const ctx=canvas?.getContext('2d',{willReadFrequently:true});
       let nonWhitePixels=0;
       if(ctx&&canvas.width&&canvas.height){
@@ -45,7 +47,7 @@ try{
           if(pixels[i+3]>0&&(pixels[i]<245||pixels[i+1]<245||pixels[i+2]<245))nonWhitePixels++;
         }
       }
-      out.push({name:item.name,canvasWidth:canvas?.width||0,canvasHeight:canvas?.height||0,nonWhitePixels,pdfPages:Number(pdf.internal?.getNumberOfPages?.())||0,pdfBlobBytes:blob.size,cloneFound,cloneHeight,containerHeight,overlayHeight,sourceHeight:Math.round(wrapper.getBoundingClientRect().height)});
+      out.push({name:item.name,canvasWidth:canvas?.width||0,canvasHeight:canvas?.height||0,nonWhitePixels,pdfPages:Number(pdf.internal?.getNumberOfPages?.())||0,pdfBlobBytes:blob.size,pdfPageCommands:pageCommands.slice(0,30),pdfRawHasFixtureText:rawPdf.includes('PDF capture regression fixture'),pdfRawHasTextOperator:/\\bTj\\b|\\bTJ\\b/.test(rawPdf),pdfRawHasImageOperator:/\\bDo\\b/.test(rawPdf),pdfRawPreview:rawPdf.slice(0,1600),cloneFound,cloneHeight,containerHeight,overlayHeight,sourceHeight:Math.round(wrapper.getBoundingClientRect().height)});
       wrapper.remove();
     }
     return out;
