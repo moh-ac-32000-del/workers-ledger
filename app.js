@@ -247,7 +247,7 @@ async function sharePdf(){
           // Bring that overlay into the clone viewport so html2canvas can capture the full report.
           const overlay=clonedDocument.querySelector('.html2pdf__overlay');
           if(overlay)Object.assign(overlay.style,{position:'fixed',left:'0',right:'auto',top:'0',bottom:'auto',width:'max-content',height:'auto',overflow:'visible'});
-          const cloned=clonedDocument.querySelector('.pdf-export');
+          const cloned=clonedDocument.querySelector('.html2pdf__container .pdf-export');
           if(cloned){
             cloned.style.opacity='1';cloned.style.visibility='visible';cloned.style.position='static';cloned.style.left='auto';cloned.style.top='auto';cloned.style.zIndex='auto';cloned.style.pointerEvents='auto';
             const rect=cloned.getBoundingClientRect();
