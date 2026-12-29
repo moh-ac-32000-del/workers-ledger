@@ -64,6 +64,7 @@ try{
     }
     return out;
   });
+  console.log('PDF capture matrix:',JSON.stringify(results,null,2));
   const production=results.find(x=>x.name==='production-static-hidden');
   if(!production||production.canvasWidth<=0||production.canvasHeight<=0||production.pdfPages<1||production.pdfBlobBytes<1000||!production.pdfDrawsImage||!production.imageObjectFound||production.imageWidth<=0||production.imageHeight<=0||production.imageStreamBytes<=0||production.embeddedImageNonWhitePixels<=0){
     throw new Error('Production-style hidden static report did not render visible content into the PDF: '+JSON.stringify(production));
