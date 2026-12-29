@@ -27,7 +27,7 @@ try{
           onclone:doc=>{
             const overlay=doc.querySelector('.html2pdf__overlay');
             if(overlay){overlayHeight=Math.round(overlay.getBoundingClientRect().height);if(item.fixOverlay)Object.assign(overlay.style,{position:'fixed',left:'0',right:'auto',top:'0',bottom:'auto',width:'max-content',height:'auto',overflow:'visible'});}
-            const clone=doc.querySelector('.pdf-export');
+            const clone=doc.querySelector('.html2pdf__container .pdf-export');
             if(clone){cloneFound=1;if(item.fixClone)Object.assign(clone.style,{opacity:'1',visibility:'visible',position:'static',left:'auto',top:'auto',zIndex:'auto',pointerEvents:'auto'});cloneHeight=Math.round(clone.getBoundingClientRect().height);}
             const container=doc.querySelector('.html2pdf__container');containerHeight=Math.round(container?.getBoundingClientRect().height||0);
           }},
