@@ -38,14 +38,14 @@ try{
       const pdf=await worker.get('pdf');
       const blob=pdf.output('blob');
       const ctx=canvas?.getContext('2d',{willReadFrequently:true});
-      let nonWhite=0;
+      let nonWhitePixels=0;
       if(ctx&&canvas.width&&canvas.height){
-        for(let y=0;y<12;y++)for(let x=0;x<12;x++){
-          const p=ctx.getImageData(Math.min(canvas.width-1,Math.floor((x+.5)*canvas.width/12)),Math.min(canvas.height-1,Math.floor((y+.5)*canvas.height/12)),1,1).data;
-          if(p[3]>0&&(p[0]<245||p[1]<245||p[2]<245))nonWhite++;
+        const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+        for(let i=0;i<pixels.length;i+=4){
+          if(pixels[i+3]>0&&(pixels[i]<245||pixels[i+1]<245||pixels[i+2]<245))nonWhitePixels++;
         }
       }
-      out.push({name:item.name,canvasWidth:canvas?.width||0,canvasHeight:canvas?.height||0,nonWhiteSamples:nonWhite,pdfPages:Number(pdf.internal?.getNumberOfPages?.())||0,pdfBlobBytes:blob.size,cloneFound,cloneHeight,containerHeight,overlayHeight,sourceHeight:Math.round(wrapper.getBoundingClientRect().height)});
+      out.push({name:item.name,canvasWidth:canvas?.width||0,canvasHeight:canvas?.height||0,nonWhitePixels,pdfPages:Number(pdf.internal?.getNumberOfPages?.())||0,pdfBlobBytes:blob.size,cloneFound,cloneHeight,containerHeight,overlayHeight,sourceHeight:Math.round(wrapper.getBoundingClientRect().height)});
       wrapper.remove();
     }
     return out;
