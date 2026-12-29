@@ -24,3 +24,5 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Verify PDF capture in Chromium
         run: node test/pdf-capture.browser.test.mjs
+      - name: Verify real worker report PDF rendering
+        run: node test/pdf-report-multi-worker.browser.test.mjs
