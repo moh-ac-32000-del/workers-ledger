@@ -10,10 +10,10 @@ try{
   await page.addScriptTag({path:path.join(root,'html2pdf.bundle.min.js')});
   const results=await page.evaluate(async()=>{
     const cases=[
-      {name:'visible-static',source:{position:'static',left:'auto',top:'auto',width:'186mm',minHeight:'10mm',padding:'0',margin:'0',background:'#fff',color:'#111',zIndex:'auto',opacity:'1',pointerEvents:'auto',overflow:'visible'},fixClone:false,fixOverlay:false},
-      {name:'visible-fixed',source:{position:'fixed',left:'0',top:'0',width:'186mm',minHeight:'10mm',padding:'0',margin:'0',background:'#fff',color:'#111',zIndex:'0',opacity:'1',pointerEvents:'auto',overflow:'visible'},fixClone:false,fixOverlay:false},
-      {name:'hidden-fixed-clone-fixed',source:{position:'fixed',left:'0',top:'0',width:'186mm',minHeight:'10mm',padding:'0',margin:'0',background:'#fff',color:'#111',zIndex:'-1',opacity:'0',pointerEvents:'none',overflow:'visible'},fixClone:true,fixOverlay:false},
-      {name:'hidden-fixed-clone-and-overlay',source:{position:'fixed',left:'0',top:'0',width:'186mm',minHeight:'10mm',padding:'0',margin:'0',background:'#fff',color:'#111',zIndex:'-1',opacity:'0',pointerEvents:'none',overflow:'visible'},fixClone:true,fixOverlay:true}
+      {name:'visible-static',source:{position:'static',left:'auto',top:'auto',width:'186mm',minHeight:'10mm',padding:'0',margin:'0',background:'#fff',color:'#111',zIndex:'auto',opacity:'1',visibility:'visible',pointerEvents:'auto',overflow:'visible'},fixClone:false,fixOverlay:false},
+      {name:'visible-fixed',source:{position:'fixed',left:'0',top:'0',width:'186mm',minHeight:'10mm',padding:'0',margin:'0',background:'#fff',color:'#111',zIndex:'0',opacity:'1',visibility:'visible',pointerEvents:'auto',overflow:'visible'},fixClone:false,fixOverlay:false},
+      {name:'hidden-fixed-clone-fixed',source:{position:'fixed',left:'0',top:'0',width:'186mm',minHeight:'10mm',padding:'0',margin:'0',background:'#fff',color:'#111',zIndex:'-1',opacity:'0',visibility:'hidden',pointerEvents:'none',overflow:'visible'},fixClone:true,fixOverlay:false},
+      {name:'production-static-hidden',source:{position:'static',left:'auto',top:'auto',width:'186mm',minHeight:'10mm',padding:'0',margin:'0',background:'#fff',color:'#111',zIndex:'auto',opacity:'0',visibility:'hidden',pointerEvents:'none',overflow:'visible'},fixClone:true,fixOverlay:false}
     ];
     const out=[];
     for(const item of cases){
@@ -28,18 +28,32 @@ try{
             const overlay=doc.querySelector('.html2pdf__overlay');
             if(overlay){overlayHeight=Math.round(overlay.getBoundingClientRect().height);if(item.fixOverlay)Object.assign(overlay.style,{position:'fixed',left:'0',right:'auto',top:'0',bottom:'auto',width:'max-content',height:'auto',overflow:'visible'});}
             const clone=doc.querySelector('.pdf-export');
-            if(clone){cloneFound=1;if(item.fixClone)Object.assign(clone.style,{opacity:'1',position:'static',left:'auto',top:'auto',zIndex:'auto',pointerEvents:'auto'});cloneHeight=Math.round(clone.getBoundingClientRect().height);}
+            if(clone){cloneFound=1;if(item.fixClone)Object.assign(clone.style,{opacity:'1',visibility:'visible',position:'static',left:'auto',top:'auto',zIndex:'auto',pointerEvents:'auto'});cloneHeight=Math.round(clone.getBoundingClientRect().height);}
             const container=doc.querySelector('.html2pdf__container');containerHeight=Math.round(container?.getBoundingClientRect().height||0);
           }},
         jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}
       }).from(wrapper);
-      await worker.toCanvas();
+      await worker.toPdf();
       const canvas=await worker.get('canvas');
-      out.push({name:item.name,canvasWidth:canvas?.width||0,canvasHeight:canvas?.height||0,cloneFound,cloneHeight,containerHeight,overlayHeight,sourceHeight:Math.round(wrapper.getBoundingClientRect().height)});
+      const pdf=await worker.get('pdf');
+      const blob=pdf.output('blob');
+      const ctx=canvas?.getContext('2d',{willReadFrequently:true});
+      let nonWhite=0;
+      if(ctx&&canvas.width&&canvas.height){
+        for(let y=0;y<12;y++)for(let x=0;x<12;x++){
+          const p=ctx.getImageData(Math.min(canvas.width-1,Math.floor((x+.5)*canvas.width/12)),Math.min(canvas.height-1,Math.floor((y+.5)*canvas.height/12)),1,1).data;
+          if(p[3]>0&&(p[0]<245||p[1]<245||p[2]<245))nonWhite++;
+        }
+      }
+      out.push({name:item.name,canvasWidth:canvas?.width||0,canvasHeight:canvas?.height||0,nonWhiteSamples:nonWhite,pdfPages:Number(pdf.internal?.getNumberOfPages?.())||0,pdfBlobBytes:blob.size,cloneFound,cloneHeight,containerHeight,overlayHeight,sourceHeight:Math.round(wrapper.getBoundingClientRect().height)});
       wrapper.remove();
     }
     return out;
   });
+  const production=results.find(x=>x.name==='production-static-hidden');
+  if(!production||production.canvasWidth<=0||production.canvasHeight<=0||production.nonWhiteSamples===0||production.pdfPages<1||production.pdfBlobBytes<1000){
+    throw new Error('Production-style hidden static report did not render into a non-empty PDF: '+JSON.stringify(production));
+  }
   console.log(JSON.stringify(results,null,2));
   if(results.length!==4)throw new Error('Capture matrix did not complete');
 }finally{await browser.close();}
