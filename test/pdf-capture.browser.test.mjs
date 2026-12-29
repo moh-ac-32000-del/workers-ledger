@@ -41,16 +41,16 @@ try{
       const rawPdf=String.fromCharCode(...pdfBytes);
       const pageCommands=Array.isArray(pdf.internal?.pages?.[1])?pdf.internal.pages[1]:[];
       const imageObjectStart=rawPdf.indexOf('/Subtype /Image');
-      const imageStreamStart=imageObjectStart>=0?rawPdf.indexOf('stream\\n',imageObjectStart):-1;
-      const imageStreamEnd=imageStreamStart>=0?rawPdf.indexOf('\\nendstream',imageStreamStart):-1;
+      const imageStreamStart=imageObjectStart>=0?rawPdf.indexOf('stream\n',imageObjectStart):-1;
+      const imageStreamEnd=imageStreamStart>=0?rawPdf.indexOf('\nendstream',imageStreamStart):-1;
       const imageHeader=imageStreamStart>=0?rawPdf.slice(imageObjectStart,imageStreamStart):'';
-      const imageFilter=imageHeader.match(/\\/Filter\\s*\\/([A-Za-z0-9]+)/)?.[1]||'';
-      const imageWidth=Number(imageHeader.match(/\\/Width\\s+(\\d+)/)?.[1])||0;
-      const imageHeight=Number(imageHeader.match(/\\/Height\\s+(\\d+)/)?.[1])||0;
-      const imageStreamBytes=imageStreamStart>=0&&imageStreamEnd>imageStreamStart?imageStreamEnd-(imageStreamStart+'stream\\n'.length):0;
+      const imageFilter=imageHeader.match(/\/Filter\s*\/([A-Za-z0-9]+)/)?.[1]||'';
+      const imageWidth=Number(imageHeader.match(/\/Width\s+(\d+)/)?.[1])||0;
+      const imageHeight=Number(imageHeader.match(/\/Height\s+(\d+)/)?.[1])||0;
+      const imageStreamBytes=imageStreamStart>=0&&imageStreamEnd>imageStreamStart?imageStreamEnd-(imageStreamStart+'stream\n'.length):0;
       let embeddedImageNonWhitePixels=-1;
       if(imageFilter==='DCTDecode'&&imageStreamBytes>0){
-        const imageData=pdfBytes.slice(imageStreamStart+'stream\\n'.length,imageStreamEnd);
+        const imageData=pdfBytes.slice(imageStreamStart+'stream\n'.length,imageStreamEnd);
         const bitmap=await createImageBitmap(new Blob([imageData],{type:'image/jpeg'}));
         const imageCanvas=document.createElement('canvas');imageCanvas.width=bitmap.width;imageCanvas.height=bitmap.height;
         const imageContext=imageCanvas.getContext('2d',{willReadFrequently:true});imageContext.drawImage(bitmap,0,0);
@@ -59,15 +59,7 @@ try{
         for(let i=0;i<pixels.length;i+=4)if(pixels[i+3]>0&&(pixels[i]<245||pixels[i+1]<245||pixels[i+2]<245))embeddedImageNonWhitePixels++;
         bitmap.close();
       }
-      const ctx=canvas?.getContext('2d',{willReadFrequently:true});
-      let nonWhitePixels=0;
-      if(ctx&&canvas.width&&canvas.height){
-        const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
-        for(let i=0;i<pixels.length;i+=4){
-          if(pixels[i+3]>0&&(pixels[i]<245||pixels[i+1]<245||pixels[i+2]<245))nonWhitePixels++;
-        }
-      }
-      out.push({name:item.name,canvasWidth:canvas?.width||0,canvasHeight:canvas?.height||0,nonWhitePixels,pdfPages:Number(pdf.internal?.getNumberOfPages?.())||0,pdfBlobBytes:blob.size,pdfPageCommands:pageCommands.slice(0,30),pdfRawHasFixtureText:rawPdf.includes('PDF capture regression fixture'),pdfRawHasTextOperator:/\\bTj\\b|\\bTJ\\b/.test(rawPdf),pdfRawHasImageOperator:/\\bDo\\b/.test(rawPdf),pdfRawPreview:rawPdf.slice(0,1600),cloneFound,cloneHeight,containerHeight,overlayHeight,sourceHeight:Math.round(wrapper.getBoundingClientRect().height)});
+      out.push({name:item.name,canvasWidth:canvas?.width||0,canvasHeight:canvas?.height||0,pdfPages:Number(pdf.internal?.getNumberOfPages?.())||0,pdfBlobBytes:blob.size,pdfPageCommands:pageCommands.slice(0,30),pdfDrawsImage:pageCommands.some(command=>typeof command==='string'&&/\/I\d+\s+Do/.test(command)),imageObjectFound:imageObjectStart>=0,imageFilter,imageWidth,imageHeight,imageStreamBytes,embeddedImageNonWhitePixels,cloneFound,cloneHeight,containerHeight,overlayHeight,sourceHeight:Math.round(wrapper.getBoundingClientRect().height)});
       wrapper.remove();
     }
     return out;
