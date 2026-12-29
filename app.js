@@ -218,7 +218,7 @@ async function sharePdf(){
     wrapper=document.createElement('div');wrapper.className='pdf-export';wrapper.innerHTML=markup;
     // Keep the source in the viewport: html2canvas can fail or produce an empty
     // canvas when its target is positioned thousands of pixels off-screen.
-    Object.assign(wrapper.style,{position:'fixed',left:'0',top:'0',width:'186mm',minHeight:'10mm',padding:'0',margin:'0',background:'#fff',color:'#111',zIndex:'-1',opacity:'0',pointerEvents:'none',overflow:'visible'});
+    Object.assign(wrapper.style,{position:'static',width:'186mm',minHeight:'10mm',padding:'0',margin:'0',background:'#fff',color:'#111',visibility:'hidden',opacity:'0',pointerEvents:'none',overflow:'visible'});
     document.body.append(wrapper);
     stage='fonts';
     if(document.fonts?.ready)await document.fonts.ready;
@@ -249,7 +249,7 @@ async function sharePdf(){
           if(overlay)Object.assign(overlay.style,{position:'fixed',left:'0',right:'auto',top:'0',bottom:'auto',width:'max-content',height:'auto',overflow:'visible'});
           const cloned=clonedDocument.querySelector('.pdf-export');
           if(cloned){
-            cloned.style.opacity='1';cloned.style.position='static';cloned.style.left='auto';cloned.style.top='auto';cloned.style.zIndex='auto';cloned.style.pointerEvents='auto';
+            cloned.style.opacity='1';cloned.style.visibility='visible';cloned.style.position='static';cloned.style.left='auto';cloned.style.top='auto';cloned.style.zIndex='auto';cloned.style.pointerEvents='auto';
             const rect=cloned.getBoundingClientRect();
             const parent=cloned.closest('.html2pdf__container')||cloned.parentElement;
             const parentRect=parent?.getBoundingClientRect();
