@@ -39,7 +39,7 @@ test('report renders grouped day/hour records and escapes names and notes',async
     const r=createReports({t:k=>translate(k,lang),num:String,esc,amount:String,btn:()=>''});
     const s=fixture();tx(s,'absence',1);s.month.entries[0].note='<script>';s.workers[0].name='<img>';
     const html=r.workerReport({worker:s.workers[0],summary:totals(s.workers[0],s.month),entries:s.month.entries,month:s.month.key,balance:500});
-    assert.match(html,/data-group="absence"/);assert.match(html,/data-group="overtime"/);assert.match(html,/data-group="late"/);
+    assert.match(html,/data-group="absence"/);assert.doesNotMatch(html,/data-group="overtime"/);assert.doesNotMatch(html,/data-group="late"/);
     assert.match(html,/&lt;script&gt;/);assert.match(html,/&lt;img&gt;/);assert.ok(html.includes(translate('dayCount',lang)));assert.ok(html.includes('30'));
   }
 });
