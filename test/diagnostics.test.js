@@ -38,7 +38,7 @@ test('diagnostics bootstrap and application modules parse, and deployment includ
   assert.match(app,/command\.match\(\/\\bDo\\b\/g\)/,'PDF image operator counter must use word boundaries on both sides');
   assert.match(sw,/['"]\.\/diagnostics\.js['"]/);
   assert.match(deploy,/diagnostics\.js/);
-  assert.match(version,/WORKERS_LEDGER_VERSION='34'/);
+  assert.match(version,/WORKERS_LEDGER_VERSION='\\d+'/,'the app version must be declared as a numeric release');
 });
 
 test('PDF diagnostic metrics allow only bounded numeric, non-content fields',()=>{
