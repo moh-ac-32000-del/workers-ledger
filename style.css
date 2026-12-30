@@ -74,6 +74,9 @@ textarea{font:inherit;width:100%;min-height:150px;max-height:40dvh;resize:vertic
 
 /* Keep section labels with their tables while allowing long tables to flow across pages. */
 .pdf-export .profile-section>h3,.pdf-export .group-title{break-after:avoid;page-break-after:avoid}
-.pdf-export .activity-table{break-inside:auto;page-break-inside:auto}
+/* Restore real table layout in PDF export even when the source page is using mobile card-style tables. */
+.pdf-export .activity-table{display:table;width:100%;table-layout:fixed;white-space:normal;break-inside:auto;page-break-inside:auto}
 .pdf-export .activity-table thead{display:table-header-group}
-.pdf-export .activity-table tr{break-inside:avoid;page-break-inside:avoid}
+.pdf-export .activity-table tbody{display:table-row-group}
+.pdf-export .activity-table tr{display:table-row;break-inside:avoid;page-break-inside:avoid}
+.pdf-export .activity-table th,.pdf-export .activity-table td{display:table-cell;white-space:normal;vertical-align:top}

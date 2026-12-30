@@ -42,7 +42,7 @@ if((markup.match(/class="activity-table"/g)||[]).length!==workers.length*types.l
 
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 try{
-  const page=await browser.newPage({viewport:{width:900,height:900},deviceScaleFactor:1});
+  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1});
   await page.setContent('<!doctype html><html><head><meta charset="utf-8"><style>'+css+'</style></head><body></body></html>');
   await page.addScriptTag({path:html2pdfPath});
   const result=await page.evaluate(async({markup})=>{
@@ -55,7 +55,7 @@ try{
     const worker=window.html2pdf().set({
       margin:[10,10,10,10],
       image:{type:'jpeg',quality:0.96},
-      html2canvas:{scale:1,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0,windowWidth:Math.max(document.documentElement.clientWidth,wrapper.scrollWidth),
+      html2canvas:{scale:1,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0,windowWidth:document.documentElement.clientWidth,
         onclone:doc=>{
           const overlay=doc.querySelector('.html2pdf__overlay');
           if(overlay)Object.assign(overlay.style,{position:'fixed',left:'0',right:'auto',top:'0',bottom:'auto',width:'max-content',height:'auto',overflow:'visible'});
@@ -73,7 +73,12 @@ try{
               printDisplay:print?getComputedStyle(print).display:'missing',
               titleBreakAfter:title?getComputedStyle(title).breakAfter:'missing',
               rowBreakInside:row?getComputedStyle(row).breakInside:'missing',
-              tableBreakInside:table?getComputedStyle(table).breakInside:'missing'
+              tableBreakInside:table?getComputedStyle(table).breakInside:'missing',
+              tableDisplay:table?getComputedStyle(table).display:'missing',
+              tableBodyDisplay:table?.querySelector('tbody')?getComputedStyle(table.querySelector('tbody')).display:'missing',
+              tableRowDisplay:row?getComputedStyle(row).display:'missing',
+              tableCellDisplay:row?.querySelector('td')?getComputedStyle(row.querySelector('td')).display:'missing',
+              tableHeadDisplay:table?.querySelector('thead')?getComputedStyle(table.querySelector('thead')).display:'missing'
             };
             tableCount=clone.querySelectorAll('.activity-table').length;
             tableRows=clone.querySelectorAll('.activity-table tbody tr').length;
@@ -105,6 +110,7 @@ try{
   if(result.clonedReports.some(report=>report.height<100||!report.hasName))throw new Error('A real worker report has no visible layout/content: '+JSON.stringify(result));
   if(result.cloneStyles.screenDisplay!=='none'||result.cloneStyles.printDisplay!=='block')throw new Error('PDF clone did not select print-only report markup: '+JSON.stringify(result.cloneStyles));
   if(result.cloneStyles.titleBreakAfter!=='avoid'||result.cloneStyles.rowBreakInside!=='avoid'||result.cloneStyles.tableBreakInside==='avoid')throw new Error('PDF pagination CSS is not configured for flowing tables and attached headings: '+JSON.stringify(result.cloneStyles));
+  if(result.cloneStyles.tableDisplay!=='table'||result.cloneStyles.tableBodyDisplay!=='table-row-group'||result.cloneStyles.tableRowDisplay!=='table-row'||result.cloneStyles.tableCellDisplay!=='table-cell'||result.cloneStyles.tableHeadDisplay!=='table-header-group')throw new Error('PDF export inherited mobile card-table layout instead of restoring printable table geometry: '+JSON.stringify(result.cloneStyles));
   if(result.tableCount!==workers.length*types.length||result.tableRows!==workers.length*types.length*7||result.sectionPairs!==result.tableCount)throw new Error('Dense fixture tables or heading/table pairs are incomplete: '+JSON.stringify(result));
   if(result.canvasWidth<=0||result.canvasHeight<=0||result.pdfPages<3||result.pdfPages>18||result.pdfBytes<1000||result.nonWhitePixels<1000)throw new Error('Dense multi-worker PDF output is empty or has an implausible page count: '+JSON.stringify(result));
 }finally{
