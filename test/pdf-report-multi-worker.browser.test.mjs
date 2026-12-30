@@ -51,7 +51,7 @@ try{
     wrapper.innerHTML=markup;
     Object.assign(wrapper.style,{position:'static',width:'186mm',minHeight:'10mm',padding:'0',margin:'0',background:'#fff',color:'#111',visibility:'hidden',opacity:'0',pointerEvents:'none',overflow:'visible'});
     document.body.append(wrapper);
-    let clonedReports=[],cloneStyles={},tableRows=0,tableCount=0,sectionPairs=0;
+    let clonedReports=[],cloneStyles={},tableRows=0,tableCount=0,sectionPairs=0,attendanceCards=0,salaryRows=0;
     const worker=window.html2pdf().set({
       margin:[10,10,10,10],
       image:{type:'jpeg',quality:0.96},
@@ -81,6 +81,8 @@ try{
               tableHeadDisplay:table?.querySelector('thead')?getComputedStyle(table.querySelector('thead')).display:'missing'
             };
             tableCount=clone.querySelectorAll('.activity-table').length;
+            attendanceCards=clone.querySelectorAll('.attendance-grid,.attendance-card').length;
+            salaryRows=clone.querySelectorAll('.salary-breakdown>div').length;
             tableRows=clone.querySelectorAll('.activity-table tbody tr').length;
             sectionPairs=[...clone.querySelectorAll('.print-only')].filter(block=>block.querySelector('.group-title')&&block.querySelector('.activity-table')&&block.querySelector('.group-title').nextElementSibling===block.querySelector('.activity-table')).length;
           }
@@ -97,7 +99,7 @@ try{
       for(let index=0;index<pixels.length;index+=4)if(pixels[index+3]>0&&(pixels[index]<245||pixels[index+1]<245||pixels[index+2]<245))nonWhitePixels++;
     }
     return {
-      clonedReports,cloneStyles,tableCount,tableRows,sectionPairs,
+      clonedReports,cloneStyles,tableCount,tableRows,sectionPairs,attendanceCards,salaryRows,
       sourceReports:wrapper.querySelectorAll('.worker-report').length,
       canvasWidth:canvas?.width||0,canvasHeight:canvas?.height||0,
       pdfPages:Number(pdf.internal?.getNumberOfPages?.())||0,
@@ -112,6 +114,8 @@ try{
   if(result.cloneStyles.titleBreakAfter!=='avoid'||result.cloneStyles.rowBreakInside!=='avoid'||result.cloneStyles.tableBreakInside==='avoid')throw new Error('PDF pagination CSS is not configured for flowing tables and attached headings: '+JSON.stringify(result.cloneStyles));
   if(result.cloneStyles.tableDisplay!=='table'||result.cloneStyles.tableBodyDisplay!=='table-row-group'||result.cloneStyles.tableRowDisplay!=='table-row'||result.cloneStyles.tableCellDisplay!=='table-cell'||result.cloneStyles.tableHeadDisplay!=='table-header-group')throw new Error('PDF export inherited mobile card-table layout instead of restoring printable table geometry: '+JSON.stringify(result.cloneStyles));
   if(result.tableCount!==workers.length*types.length||result.tableRows!==workers.length*types.length*7||result.sectionPairs!==result.tableCount)throw new Error('Dense fixture tables or heading/table pairs are incomplete: '+JSON.stringify(result));
+  if(result.attendanceCards!==0)throw new Error('Printable report still contains redundant attendance cards: '+JSON.stringify(result));
+  if(result.salaryRows!==workers.length*4)throw new Error('Printable salary summary must contain only base salary, extras, advances and deductions: '+JSON.stringify(result));
   if(result.canvasWidth<=0||result.canvasHeight<=0||result.pdfPages<3||result.pdfPages>18||result.pdfBytes<1000||result.nonWhitePixels<1000)throw new Error('Dense multi-worker PDF output is empty or has an implausible page count: '+JSON.stringify(result));
 }finally{
   await browser.close();
