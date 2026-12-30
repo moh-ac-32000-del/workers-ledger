@@ -49,16 +49,17 @@ export function createReports({t, num, esc, amount, btn}) {
     const counts = attendance(entries, worker.id);
     return `<div class="attendance-grid">${attendanceTypes.map(type => `<div class="attendance-card" data-attendance="${type}"><span>${t(type)}</span><strong>${quantity(type, counts[type])}</strong><small>${t(type === 'overtime' ? 'addition' : 'deductionAmount')}: ${amount(entryAmount({type, value: counts[type]}, salary, rules))}</small></div>`).join('')}</div>`;
   }
-  function salarySummary(s) {
-    const rows = [['salary', s.salary], ['overtime', s.overtime], ['extra', s.extra??0], ['absence', s.absence], ['late', s.late], ['advance', s.advances], ['deduct', s.deduction]];
+  function salarySummary(s, {includeAttendance=true}={}) {
+    const rows = [['salary', s.salary], ['overtime', s.overtime], ['extra', s.extra??0], ['absence', s.absence], ['late', s.late], ['advance', s.advances], ['deduct', s.deduction]]
+      .filter(([key]) => includeAttendance || !attendanceTypes.includes(key));
     const body=`<dl class="salary-breakdown">${rows.map(([key,value])=>`<div><dt>${t(key)}</dt><dd>${amount(value)}</dd></div>`).join('')}</dl>`;
     return `<details class="profile-section salary-details screen-only"><summary><span>${t('salaryBreakdown')}</span><strong>${amount(s.salary)}</strong></summary>${body}</details><section class="profile-section print-only"><h3>${t('salaryBreakdown')}</h3>${body}</section>`;
   }
-  function activityGroups(entries, salary, editable = false, rules=DEFAULT_MONTHLY_RULES) {
+  function activityGroups(entries, salary, editable = false, rules=DEFAULT_MONTHLY_RULES, {hideEmptyAttendance=false}={}) {
     const types = [...attendanceTypes, 'extra', 'advance', 'convert', 'deduct', 'cash'];
     return types.map(type => {
       const group = entries.filter(e => e.type === type).toSorted((a,b)=>a.date.localeCompare(b.date));
-      if (!group.length && !attendanceTypes.includes(type)) return '';
+      if (!group.length && (!attendanceTypes.includes(type) || hideEmptyAttendance)) return '';
       const isTime = attendanceTypes.includes(type);
       const sum = group.reduce((n,e)=>n+e.value,0);
       const totalAmount=entryAmount({type,value:sum},salary,rules);
@@ -72,7 +73,7 @@ export function createReports({t, num, esc, amount, btn}) {
   }
   function ruleSummary(rules=DEFAULT_MONTHLY_RULES){return `<p class="calculation-note">${t('usedRules')}: ${t('dayDivisor')}: ${num(rules.days)} · ${quantity('late',rules.hoursPerDay)} / ${t('dayUnit')} · ${t('overtimeFactor')} × ${num(rules.overtimeMultiplier)}</p>`;}
   function workerReport({worker, summary, entries, month, balance, paid = false, rules=DEFAULT_MONTHLY_RULES}) {
-    return `<article class="worker-report" data-report-worker="${esc(worker.id)}"><header class="report-header"><div><small>${t('app')} · ${t('monthlyStatement')}</small><h2>${esc(worker.name)}</h2></div><span class="pill">${esc(month)}</span></header><div class="profile-balances"><div class="balance-primary"><span>${t(paid?(summary.previousPaid?'paidInClosing':'paid'):'payable')}</span><strong>${amount(summary.payable)}</strong></div><div><span>${t('debts')}</span><strong>${amount(balance)}</strong></div></div>${summary.previousPaid?`<p class="calculation-note">${t('previouslyPaid')}: ${amount(summary.previousPaid)}. ${t('priorPaymentNote')}</p>`:''}${ruleSummary(rules)}${attendanceCards(worker,entries,summary.salary,rules)}${salarySummary(summary)}${summary.deficit ? `<p>${t('deficit')}: ${amount(summary.deficit)}</p>` : ''}<section class="profile-section"><h3>${t('activity')}</h3>${activityGroups(entries.filter(e=>e.workerId===worker.id),summary.salary,false,rules)}</section></article>`;
+    return `<article class="worker-report" data-report-worker="${esc(worker.id)}"><header class="report-header"><div><small>${t('app')} · ${t('monthlyStatement')}</small><h2>${esc(worker.name)}</h2></div><span class="pill">${esc(month)}</span></header><div class="profile-balances"><div class="balance-primary"><span>${t(paid?(summary.previousPaid?'paidInClosing':'paid'):'payable')}</span><strong>${amount(summary.payable)}</strong></div><div><span>${t('debts')}</span><strong>${amount(balance)}</strong></div></div>${summary.previousPaid?`<p class="calculation-note">${t('previouslyPaid')}: ${amount(summary.previousPaid)}. ${t('priorPaymentNote')}</p>`:''}${ruleSummary(rules)}${salarySummary(summary,{includeAttendance:false})}${summary.deficit ? `<p>${t('deficit')}: ${amount(summary.deficit)}</p>` : ''}<section class="profile-section"><h3>${t('activity')}</h3>${activityGroups(entries.filter(e=>e.workerId===worker.id),summary.salary,false,rules,{hideEmptyAttendance:true})}</section></article>`;
   }
   return {attendanceCards, salarySummary, activityGroups, workerReport,ruleSummary};
 }
