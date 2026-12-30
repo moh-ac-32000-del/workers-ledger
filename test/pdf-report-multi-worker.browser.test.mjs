@@ -82,7 +82,7 @@ try{
             };
             tableCount=clone.querySelectorAll('.activity-table').length;
             attendanceCards=clone.querySelectorAll('.attendance-grid,.attendance-card').length;
-            salaryRows=clone.querySelectorAll('.salary-breakdown>div').length;
+            salaryRows=clone.querySelectorAll('.print-only .salary-breakdown>div').length;
             tableRows=clone.querySelectorAll('.activity-table tbody tr').length;
             sectionPairs=[...clone.querySelectorAll('.print-only')].filter(block=>block.querySelector('.group-title')&&block.querySelector('.activity-table')&&block.querySelector('.group-title').nextElementSibling===block.querySelector('.activity-table')).length;
           }
