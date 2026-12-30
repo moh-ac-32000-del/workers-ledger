@@ -497,15 +497,17 @@ test('printable worker reports omit repeated attendance cards and duplicate sala
   ];
   const report=reports.workerReport({worker:{id:'w',name:'Worker',salary:1200},summary,entries,month:'2026-12',balance:0});
   assert.doesNotMatch(report,/attendance-grid|attendance-card/);
-  assert.doesNotMatch(report,/<dt>overtime<\\/dt>|<dt>absence<\\/dt>|<dt>late<\\/dt>/);
+  assert.equal(report.includes('<dt>overtime</dt>'),false);
+  assert.equal(report.includes('<dt>absence</dt>'),false);
+  assert.equal(report.includes('<dt>late</dt>'),false);
   assert.match(report,/class="activity-table"/);
   assert.match(report,/overtime/);
   assert.match(report,/absence/);
   assert.match(report,/late/);
   const profileSummary=reports.salarySummary(summary);
-  assert.match(profileSummary,/<dt>overtime<\\/dt>/);
-  assert.match(profileSummary,/<dt>absence<\\/dt>/);
-  assert.match(profileSummary,/<dt>late<\\/dt>/);
+  assert.equal(profileSummary.includes('<dt>overtime</dt>'),true);
+  assert.equal(profileSummary.includes('<dt>absence</dt>'),true);
+  assert.equal(profileSummary.includes('<dt>late</dt>'),true);
 });
 
 test('printable worker reports omit empty attendance groups without changing profile activity defaults',async()=>{
