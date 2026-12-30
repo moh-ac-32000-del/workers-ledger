@@ -280,7 +280,7 @@ async function sharePdf(){
         }
       },
       jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
-      pagebreak:{mode:['css','legacy'],avoid:['tr','table','h3']}
+      pagebreak:{mode:['css','legacy'],avoid:['tr']}
     }).from(wrapper).toPdf();
     const pdf=await worker.get('pdf');
     const canvas=await worker.get('canvas');
