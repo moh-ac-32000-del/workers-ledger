@@ -484,3 +484,38 @@ test('PWA uses one canonical version and a data-safe service-worker update flow'
   assert.doesNotThrow(()=>new Script(inlineScript),'updater JavaScript must parse');
   assert.doesNotThrow(()=>new Script(sw),'service worker JavaScript must parse');
 });
+
+
+test('printable worker reports omit repeated attendance cards and duplicate salary totals',async()=>{
+  const {createReports}=await import('../report.js');
+  const reports=createReports({t:key=>key,num:String,esc:String,amount:value=>String(value),btn:()=>''});
+  const summary={salary:1200,overtime:150,extra:25,absence:80,late:12,advances:40,deduction:5,payable:1238,previousPaid:0,deficit:0};
+  const entries=[
+    {id:'a',workerId:'w',type:'absence',value:1,date:'2026-12-01',note:''},
+    {id:'l',workerId:'w',type:'late',value:0.5,date:'2026-12-02',note:''},
+    {id:'o',workerId:'w',type:'overtime',value:1,date:'2026-12-03',note:''}
+  ];
+  const report=reports.workerReport({worker:{id:'w',name:'Worker',salary:1200},summary,entries,month:'2026-12',balance:0});
+  assert.doesNotMatch(report,/attendance-grid|attendance-card/);
+  assert.doesNotMatch(report,/<dt>overtime<\\/dt>|<dt>absence<\\/dt>|<dt>late<\\/dt>/);
+  assert.match(report,/class="activity-table"/);
+  assert.match(report,/overtime/);
+  assert.match(report,/absence/);
+  assert.match(report,/late/);
+  const profileSummary=reports.salarySummary(summary);
+  assert.match(profileSummary,/<dt>overtime<\\/dt>/);
+  assert.match(profileSummary,/<dt>absence<\\/dt>/);
+  assert.match(profileSummary,/<dt>late<\\/dt>/);
+});
+
+test('printable worker reports omit empty attendance groups without changing profile activity defaults',async()=>{
+  const {createReports}=await import('../report.js');
+  const reports=createReports({t:key=>key,num:String,esc:String,amount:value=>String(value),btn:()=>''});
+  const summary={salary:1000,overtime:0,extra:0,absence:0,late:0,advances:0,deduction:0,payable:1000,previousPaid:0,deficit:0};
+  const report=reports.workerReport({worker:{id:'w',name:'Worker',salary:1000},summary,entries:[],month:'2026-12',balance:0});
+  assert.doesNotMatch(report,/data-group="absence"|data-group="overtime"|data-group="late"/);
+  const profileGroups=reports.activityGroups([],1000);
+  assert.match(profileGroups,/data-group="absence"/);
+  assert.match(profileGroups,/data-group="overtime"/);
+  assert.match(profileGroups,/data-group="late"/);
+});
